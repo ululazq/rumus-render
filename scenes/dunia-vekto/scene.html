@@ -23,8 +23,9 @@
 import * as THREE from 'three';
 try{
 const W=1080,H=1920,DUR=16;
+const HQ=new URLSearchParams(location.search).get('hq')==='1';
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
-renderer.setSize(W,H);renderer.setPixelRatio(1);
+renderer.setPixelRatio(HQ?2:1);renderer.setSize(W,H);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.32;
@@ -65,6 +66,7 @@ function skyTex(){const[c,x]=cnv(512);const g=x.createLinearGradient(0,0,0,512);
  for(let i=0;i<220;i++){x.fillStyle=`rgba(255,255,255,${0.25+rnd()*0.7})`;const y=rnd()*250;x.fillRect(rnd()*512,y,2,2);}
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
 const cobble=cobbleTex(),stone=stoneTex(),banner=bannerTex(),glow=glowTex();
+if(HQ){const maxAniso=renderer.capabilities.getMaxAnisotropy();[cobble,stone,banner].forEach(t=>t.anisotropy=maxAniso);}
 
 // sky dome + moon glow
 const sky=new THREE.Mesh(new THREE.SphereGeometry(140,24,16),
@@ -75,7 +77,7 @@ scene.add(sky);
 scene.add(new THREE.HemisphereLight(0x7d92c8,0x3a3048,1.35));
 const sun=new THREE.DirectionalLight(0xff9a55,1.6);
 sun.position.set(-18,10,-30);sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024);
+sun.shadow.mapSize.set(HQ?2048:1024,HQ?2048:1024);
 Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:90});
 sun.shadow.bias=-0.0005;scene.add(sun,sun.target);
 const moon=new THREE.DirectionalLight(0x8fb4ff,0.5);moon.position.set(20,30,18);scene.add(moon);

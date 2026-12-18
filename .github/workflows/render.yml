@@ -18,6 +18,11 @@ on:
         description: Jumlah job paralel (1-16)
         type: string
         default: "8"
+      quality:
+        description: Kualitas render
+        type: choice
+        options: [standard, hq]
+        default: standard
 permissions:
   contents: read
 jobs:
@@ -47,10 +52,11 @@ jobs:
           FPS: ${{ inputs.fps }}
           CHUNKS: ${{ inputs.chunks }}
           CHUNK: ${{ matrix.chunk }}
+          QUALITY: ${{ inputs.quality }}
         run: |
           google-chrome --version
           node render/render.mjs --scene "scenes/$SCENE" --duration "$DURATION" \
-            --fps "$FPS" --chunk "$CHUNK" --chunks "$CHUNKS" --out frames
+            --fps "$FPS" --chunk "$CHUNK" --chunks "$CHUNKS" --quality "$QUALITY" --out frames
           ls frames | wc -l
       - uses: actions/upload-artifact@v4
         with:
@@ -72,16 +78,25 @@ jobs:
         env:
           FPS: ${{ inputs.fps }}
           SCENE: ${{ inputs.scene }}
+          QUALITY: ${{ inputs.quality }}
         run: |
           ls allframes | wc -l
-          ffmpeg -y -framerate "$FPS" -i allframes/%05d.jpg \
-            -c:v libx264 -pix_fmt yuv420p -crf 18 -preset medium \
-            "render-$SCENE.mp4"
+          if [ "$QUALITY" = "hq" ]; then
+            ffmpeg -y -framerate "$FPS" -i allframes/%05d.jpg \
+              -vf "scale=1080:1920:flags=lanczos" \
+              -c:v libx264 -pix_fmt yuv420p -crf 16 -preset slow \
+              "render-$SCENE-hq.mp4"
+          else
+            ffmpeg -y -framerate "$FPS" -i allframes/%05d.jpg \
+              -c:v libx264 -pix_fmt yuv420p -crf 18 -preset medium \
+              "render-$SCENE.mp4"
+          fi
+          ls -lh render-*.mp4
           ffprobe -v error -show_entries stream=width,height,r_frame_rate \
             -show_entries format=duration -of default=noprint_wrappers=1 \
-            "render-$SCENE.mp4"
+            render-*.mp4
       - uses: actions/upload-artifact@v4
         with:
-          name: render-${{ inputs.scene }}
-          path: render-${{ inputs.scene }}.mp4
+          name: render-${{ inputs.scene }}-${{ inputs.quality }}
+          path: render-*.mp4
           retention-days: 14

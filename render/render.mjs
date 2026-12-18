@@ -12,6 +12,8 @@ const CHUNK = parseInt(arg('chunk', '0'));
 const CHUNKS = parseInt(arg('chunks', '1'));
 const OUT = path.resolve(arg('out', 'frames'));
 const W = parseInt(arg('width', '1080')), H = parseInt(arg('height', '1920'));
+const HQ = arg('quality', 'standard') === 'hq';
+const DSF = HQ ? 2 : 1; // HQ: supersampling 2160x3840, downscale saat merge
 const CHROME = process.env.CHROME_BIN || 'google-chrome';
 const N = Math.round(FPS * DUR);
 const per = Math.ceil(N / CHUNKS);
@@ -23,7 +25,7 @@ const chrome = spawn(CHROME, [
   '--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader',
   `--user-data-dir=/tmp/rumus-render-chrome-${CHUNK}`, `--window-size=${W},${H}`,
   '--force-device-scale-factor=1', '--hide-scrollbars',
-  'file://' + path.join(SCENE, 'scene.html')
+  'file://' + path.join(SCENE, 'scene.html') + (HQ ? '?hq=1' : '')
 ], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function main() {
@@ -43,7 +45,7 @@ async function main() {
     const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride',
-    { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+    { width: W, height: H, deviceScaleFactor: DSF, mobile: false });
   let ready = false;
   for (let i = 0; i < 120; i++) {
     const r = await send('Runtime.evaluate',
@@ -58,7 +60,7 @@ async function main() {
   for (let f = start; f < end; f++) {
     await send('Runtime.evaluate', { expression: `window.renderFrame(${f / FPS})` });
     const shot = await send('Page.captureScreenshot',
-      { format: 'jpeg', quality: 92, captureBeyondViewport: false });
+      { format: 'jpeg', quality: HQ ? 95 : 92, captureBeyondViewport: false });
     fs.writeFileSync(path.join(OUT, String(f).padStart(5, '0') + '.jpg'),
       Buffer.from(shot.result.data, 'base64'));
     if ((f - start) % 30 === 0) console.log('frame', f, 'elapsed s', ((Date.now() - t0) / 1000).toFixed(1));
