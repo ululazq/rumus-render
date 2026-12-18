@@ -1,0 +1,85 @@
+name: Render three.js
+on:
+  workflow_dispatch:
+    inputs:
+      scene:
+        description: Folder scene di scenes/
+        type: string
+        default: dunia-vekto
+      duration:
+        description: Durasi detik
+        type: string
+        default: "16"
+      fps:
+        description: FPS
+        type: string
+        default: "30"
+      chunks:
+        description: Jumlah job paralel (1-16)
+        type: string
+        default: "8"
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          CHUNKS: ${{ inputs.chunks }}
+        run: |
+          python3 -c "import json,os; n=max(1,min(16,int(os.environ['CHUNKS']))); print('matrix='+json.dumps(list(range(n))))" >> "$GITHUB_OUTPUT"
+  render:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render chunk ${{ matrix.chunk }}
+        env:
+          SCENE: ${{ inputs.scene }}
+          DURATION: ${{ inputs.duration }}
+          FPS: ${{ inputs.fps }}
+          CHUNKS: ${{ inputs.chunks }}
+          CHUNK: ${{ matrix.chunk }}
+        run: |
+          google-chrome --version
+          node render/render.mjs --scene "scenes/$SCENE" --duration "$DURATION" \
+            --fps "$FPS" --chunk "$CHUNK" --chunks "$CHUNKS" --out frames
+          ls frames | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.chunk }}
+          path: frames/
+          retention-days: 3
+  merge:
+    needs: render
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: allframes
+          merge-multiple: true
+      - name: Gabung frame jadi mp4
+        env:
+          FPS: ${{ inputs.fps }}
+          SCENE: ${{ inputs.scene }}
+        run: |
+          ls allframes | wc -l
+          ffmpeg -y -framerate "$FPS" -i allframes/%05d.jpg \
+            -c:v libx264 -pix_fmt yuv420p -crf 18 -preset medium \
+            "render-$SCENE.mp4"
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate \
+            -show_entries format=duration -of default=noprint_wrappers=1 \
+            "render-$SCENE.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: render-${{ inputs.scene }}
+          path: render-${{ inputs.scene }}.mp4
+          retention-days: 14
