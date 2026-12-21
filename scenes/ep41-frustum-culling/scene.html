@@ -57,7 +57,7 @@ const NX=36,NZ=64,SP=4,B=[];
 for(let i=0;i<NX;i++)for(let j=0;j<NZ;j++){
   const x=(i-(NX-1)/2)*SP+(rnd()-0.5)*1.4, z=(j-(NZ-1)/2)*SP+(rnd()-0.5)*1.4;
   const cb=Math.max(0,1-Math.hypot(x,z)/130);
-  B.push({x,z,w:2.6+rnd()*0.9,h:4+rnd()*9+cb*20*rnd(),tint:0.82+rnd()*0.36,cls:'drawn'});
+  B.push({x,z,w:2.6+rnd()*0.9,h:4+rnd()*9+cb*20*rnd(),tint:0.82+((i*64+j)*37%36)/100,cls:'drawn'});
 }
 const CAM={x:0,y:18,z:96},HALF=42*Math.PI/180,FAR=200;
 function classify(look){
