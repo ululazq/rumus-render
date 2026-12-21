@@ -136,8 +136,20 @@ const wedge=new THREE.Group();wedge.position.set(CAM.x,0,CAM.z);scene.add(wedge)
  shape.moveTo(0,0);shape.lineTo(-farHalfW,-FAR);shape.lineTo(farHalfW,-FAR);shape.closePath();
  const geo=new THREE.ShapeGeometry(shape);geo.rotateX(Math.PI/2); // shape y -> -z? hasil: z = -y... cek: rotateX(90) memetakan y ke z
  const fill=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x7dd87d,transparent:true,
-   opacity:0.13,depthWrite:false,side:THREE.DoubleSide}));
+   opacity:0.20,depthWrite:false,side:THREE.DoubleSide}));
  fill.position.y=0.22;wedge.add(fill);
+ const fill2=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x7dd87d,transparent:true,
+   opacity:0.09,depthWrite:false,side:THREE.DoubleSide}));
+ fill2.position.y=13;wedge.add(fill2);
+ // tepi kerucut: silinder tipis hijau dari apex kamera ke sudut jauh (terlihat di atas atap)
+ const edgeMat=new THREE.MeshBasicMaterial({color:0x9df09d});
+ const edge=(a,b)=>{const d=new THREE.Vector3().subVectors(b,a);const len=d.length();
+   const m=new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.38,len,6),edgeMat);
+   m.position.copy(a).addScaledVector(d,0.5);
+   m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());wedge.add(m);};
+ edge(new THREE.Vector3(0,CAM.y,0),new THREE.Vector3(-farHalfW,7,-FAR));
+ edge(new THREE.Vector3(0,CAM.y,0),new THREE.Vector3(farHalfW,7,-FAR));
+ edge(new THREE.Vector3(-farHalfW,7,-FAR),new THREE.Vector3(farHalfW,7,-FAR));
  const pts=[new THREE.Vector3(0,0.3,0),new THREE.Vector3(-farHalfW,0.3,-FAR),
    new THREE.Vector3(farHalfW,0.3,-FAR),new THREE.Vector3(0,0.3,0),
    new THREE.Vector3(0,CAM.y,0)];
@@ -159,11 +171,11 @@ const loader=new THREE.TextureLoader(manager);
 const pointTex=loader.load('./sprites/vekto_point.png');pointTex.colorSpace=THREE.SRGBColorSpace;
 const celebTex=loader.load('./sprites/vekto_celebrate.png');celebTex.colorSpace=THREE.SRGBColorSpace;
 const vektoMat=new THREE.MeshBasicMaterial({map:pointTex,transparent:true,alphaTest:0.08,side:THREE.DoubleSide});
-const vekto=new THREE.Mesh(new THREE.PlaneGeometry(15,15),vektoMat);
-vekto.position.set(-13,7.5,104);scene.add(vekto);
+const vekto=new THREE.Mesh(new THREE.PlaneGeometry(23,23),vektoMat);
+vekto.position.set(-17,11,106);vekto.rotation.x=-0.48;scene.add(vekto);
 const vShadow=new THREE.Mesh(new THREE.CircleGeometry(4.4,20),
   new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.4,depthWrite:false}));
-vShadow.rotation.x=-Math.PI/2;vShadow.position.set(-13,0.18,104);scene.add(vShadow);
+vShadow.rotation.x=-Math.PI/2;vShadow.position.set(-17,0.18,106);scene.add(vShadow);
 
 const panelEl=document.getElementById('panel');
 const phaseEl=document.getElementById('phase');
@@ -171,7 +183,7 @@ const outroEl=document.getElementById('vektoOutro');
 const clamp01=v=>Math.max(0,Math.min(1,v));
 const smooth=v=>{v=clamp01(v);return v*v*(3-2*v);};
 const lerp=(a,b,t)=>a+(b-a)*t;
-const COL={drawn:new THREE.Color(1.18,1.12,0.98),fru:new THREE.Color(0.34,0.13,0.15),
+const COL={drawn:new THREE.Color(1.02,1.28,1.02),fru:new THREE.Color(0.34,0.13,0.15),
   occ:new THREE.Color(0.62,0.42,0.13),all:new THREE.Color(1.05,1.0,0.92)};
 const tmpC=new THREE.Color();
 let lastPanel='',lastPhase=null;
@@ -214,7 +226,7 @@ window.renderFrame=function(t){
   if(phaseTxt!==lastPhase){phaseEl.textContent=phaseTxt;lastPhase=phaseTxt;}
   // Vekto: point sepanjang episode, celebrate melompat di outro (overlay DOM)
   vektoMat.map=phase==='outro'?celebTex:pointTex;
-  vekto.position.y=7.5+Math.abs(Math.sin(t*2.4))*0.5;
+  vekto.position.y=11+Math.abs(Math.sin(t*2.4))*0.7;
   vekto.rotation.y=0.12*Math.sin(t*0.9);
   outroEl.style.display=phase==='outro'?'block':'none';
   if(phase==='outro')outroEl.style.transform=`translateY(${(-Math.abs(Math.sin(t*5))*26).toFixed(1)}px)`;
