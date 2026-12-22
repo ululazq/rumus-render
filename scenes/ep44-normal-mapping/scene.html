@@ -15,8 +15,8 @@
   box-shadow:0 10px 40px rgba(0,0,0,.5)}
  #counter .n{display:inline-block;min-width:170px;text-align:right;font-variant-numeric:tabular-nums}
  .c-wall{color:#7dd87d}.c-rel{color:#f5b64c}.c-save{color:#cfe0f5}
- #phase{bottom:430px;font-size:56px;font-weight:800;line-height:1.25;
-  text-shadow:0 3px 0 #000,0 0 20px rgba(0,0,0,.7);padding:0 80px;box-sizing:border-box}
+ #phase{bottom:470px;font-size:50px;text-align:left;font-weight:800;line-height:1.25;
+  text-shadow:0 3px 0 #000,0 0 20px rgba(0,0,0,.7);padding:0 60px 0 340px;box-sizing:border-box}
  #brand{bottom:110px;font-size:38px;font-weight:700;color:#cfe8cf;text-shadow:0 2px 0 #000}
  #vektoOutro{position:absolute;right:36px;bottom:300px;width:330px;pointer-events:none;
   filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))}
@@ -141,7 +141,7 @@ const sun=new THREE.DirectionalLight(0xffd9a0,3.2);
 sun.castShadow=true; sun.shadow.mapSize.set(HQ?2048:1024,HQ?2048:1024);
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:160});
 sun.shadow.bias=-0.0006; scene.add(sun,sun.target);
-const sunBall=new THREE.Mesh(new THREE.SphereGeometry(1.5,20,16),
+const sunBall=new THREE.Mesh(new THREE.SphereGeometry(0.85,20,16),
   new THREE.MeshBasicMaterial({color:0xffe9bb}));
 scene.add(sunBall);
 const [glowC,glowX]=cnv(128,128);
@@ -150,18 +150,18 @@ const [glowC,glowX]=cnv(128,128);
  glowX.fillStyle=g; glowX.fillRect(0,0,128,128);}
 const glowTex=new THREE.CanvasTexture(glowC);
 const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false}));
-sunGlow.scale.set(11,11,1); scene.add(sunGlow);
+sunGlow.scale.set(6.5,6.5,1); scene.add(sunGlow);
 
 // ---------- Vekto billboard point (aktor) + celebrate overlay outro ----------
 const manager=new THREE.LoadingManager();
 const loader=new THREE.TextureLoader(manager);
 const pointTex=loader.load('./sprites/vekto_point.png'); pointTex.colorSpace=THREE.SRGBColorSpace;
-const vekto=new THREE.Mesh(new THREE.PlaneGeometry(11.5,11.5),
+const vekto=new THREE.Mesh(new THREE.PlaneGeometry(9.5,9.5),
   new THREE.MeshBasicMaterial({map:pointTex,transparent:true,alphaTest:0.08,side:THREE.DoubleSide}));
-vekto.position.set(-8.6,-14.2,5); scene.add(vekto);
+vekto.position.set(-9.3,-15.3,5); scene.add(vekto);
 const vShadow=new THREE.Mesh(new THREE.CircleGeometry(2.6,20),
   new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.4,depthWrite:false}));
-vShadow.rotation.x=-Math.PI/2; vShadow.position.set(-8.6,-19.9,5); scene.add(vShadow);
+vShadow.rotation.x=-Math.PI/2; vShadow.position.set(-9.3,-19.9,5); scene.add(vShadow);
 
 const panelEl=document.getElementById('panel');
 const phaseEl=document.getElementById('phase');
@@ -192,7 +192,7 @@ window.renderFrame=function(t){
   else lx=34;
   const ly=10+3*Math.sin(t*0.35);
   sun.position.set(lx,ly,20); sun.target.position.set(0,WALL_Y,0);
-  sunBall.position.set(lx*0.62,ly+1,19); sunGlow.position.copy(sunBall.position);
+  sunBall.position.set(lx*0.62,ly-2.5,19); sunGlow.position.copy(sunBall.position);
   // hantu wireframe relief hanya fase naif
   ghostMat.opacity=phase==='naif'?0.55*smooth((t-5.66)/2)*(1-smooth((t-16.6)/2)):0;
   ghost.visible=ghostMat.opacity>0.01;
@@ -204,7 +204,7 @@ window.renderFrame=function(t){
     epilog:'kasarnya lukisan arah cahaya',outro:''}[phase];
   if(phaseTxt!==lastPhase){phaseEl.textContent=phaseTxt;lastPhase=phaseTxt;}
   // Vekto billboard selalu menghadap kamera (tegak), memantul halus
-  vekto.position.y=-14.2+Math.abs(Math.sin(t*2.4))*0.45;
+  vekto.position.y=-15.3+Math.abs(Math.sin(t*2.4))*0.45;
   vekto.lookAt(camera.position.x,vekto.position.y,camera.position.z);
   outroEl.style.display=phase==='outro'?'block':'none';
   if(phase==='outro')outroEl.style.transform=`translateY(${(-Math.abs(Math.sin(t*5))*26).toFixed(1)}px)`;
@@ -213,9 +213,9 @@ window.renderFrame=function(t){
   let cx,cy,cz,tx=0,ty=-3;
   if(t<39.28){const p=smooth(t/39.28);cx=lerp(-5,4,p);cy=lerp(2,0,p);cz=lerp(56,52,p);}
   else if(t<44.8){cx=4;cy=0;cz=52;}
-  else if(t<46.4){const p=smooth((t-44.8)/1.6);cx=lerp(4,43,p);cy=lerp(0,3,p);cz=lerp(52,13,p);}
-  else if(t<48.44){cx=43;cy=3;cz=13;}
-  else if(t<50.2){const p=smooth((t-48.44)/1.76);cx=lerp(43,0,p);cy=lerp(3,1,p);cz=lerp(13,54,p);}
+  else if(t<46.4){const p=smooth((t-44.8)/1.6);cx=lerp(4,46,p);cy=lerp(0,3,p);cz=lerp(52,6,p);}
+  else if(t<48.44){cx=46;cy=3;cz=6;}
+  else if(t<50.2){const p=smooth((t-48.44)/1.76);cx=lerp(46,0,p);cy=lerp(3,1,p);cz=lerp(6,54,p);}
   else{const p=smooth((t-50.2)/(DUR-50.2));cx=lerp(0,-3,p);cy=1;cz=lerp(54,52,p);}
   camera.position.set(cx,cy,cz);
   camera.lookAt(tx,ty,0);
