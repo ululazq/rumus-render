@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+ html,body{margin:0;padding:0;background:#0e1420;overflow:hidden}
+ #wrap{position:relative;width:1080px;height:1920px}
+ canvas{display:block}
+ .ov{position:absolute;left:0;width:1080px;text-align:center;font-family:'Noto Sans',sans-serif;color:#fff;pointer-events:none}
+ #badge{top:64px;font-size:34px;font-weight:800;letter-spacing:4px;color:#0e1420}
+ #badge span{background:#7dd87d;border-radius:999px;padding:12px 34px}
+ #title{top:150px;font-size:74px;font-weight:800;line-height:1.15;text-shadow:0 4px 0 #000,0 0 28px rgba(0,0,0,.65);padding:0 60px;box-sizing:border-box}
+ #title .hl{color:#7dd87d}
+ #counter{top:336px}
+ #counter .panel{display:inline-block;background:rgba(10,16,28,.84);border:3px solid rgba(125,216,125,.55);
+  border-radius:28px;padding:20px 42px;font-size:42px;font-weight:800;line-height:1.45;text-align:left;
+  box-shadow:0 10px 40px rgba(0,0,0,.5)}
+ #counter .n{display:inline-block;min-width:170px;text-align:right;font-variant-numeric:tabular-nums}
+ .c-wall{color:#7dd87d}.c-rel{color:#f5b64c}.c-save{color:#cfe0f5}
+ #phase{bottom:430px;font-size:56px;font-weight:800;line-height:1.25;
+  text-shadow:0 3px 0 #000,0 0 20px rgba(0,0,0,.7);padding:0 80px;box-sizing:border-box}
+ #brand{bottom:110px;font-size:38px;font-weight:700;color:#cfe8cf;text-shadow:0 2px 0 #000}
+ #vektoOutro{position:absolute;right:36px;bottom:300px;width:330px;pointer-events:none;
+  filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))}
+ #nmapBox{position:absolute;right:44px;top:640px;width:308px;pointer-events:none;display:none;
+  background:rgba(10,16,28,.88);border:3px solid rgba(150,170,255,.7);border-radius:24px;
+  padding:16px 16px 10px;box-sizing:border-box;text-align:center}
+ #nmapBox .lab{font-family:'Noto Sans',sans-serif;font-size:30px;font-weight:800;letter-spacing:2px;color:#b9c8ff}
+ #nmapBox canvas{width:272px;height:272px;border-radius:12px}
+</style></head>
+<body><div id="wrap">
+ <div class="ov" id="badge"><span>NORMAL MAPPING</span></div>
+ <div class="ov" id="title">kasar, tapi cuma<br><span class="hl">2 segitiga</span></div>
+ <div class="ov" id="counter"><div class="panel" id="panel"></div></div>
+ <div id="nmapBox"><div class="lab">NORMAL MAP</div><div id="nmapSlot"></div></div>
+ <div class="ov" id="phase"></div>
+ <img id="vektoOutro" src="./sprites/vekto_celebrate.png" style="display:none">
+ <div class="ov" id="brand">Rumus di Balik Game</div>
+</div>
+<script type="importmap">{"imports":{"three":"../_lib/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+try{
+const W=1080,H=1920,DUR=61.2;
+const HQ=new URLSearchParams(location.search).get('hq')==='1';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(HQ?2:1);renderer.setSize(W,H);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
+document.getElementById('wrap').prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0e1420);
+scene.fog=new THREE.FogExp2(0x0e1420,0.0035);
+const camera=new THREE.PerspectiveCamera(52,W/H,0.5,400);
+
+// Angka persis episode: dinding = PlaneGeometry = 2 segitiga.
+// Relief sungguhan setara grid 200x200 sel = 2*200*200 = 80.000 segitiga.
+const GRID=200, WALL_TRI=2, RELIEF_TRI=2*GRID*GRID, SAVED=RELIEF_TRI-WALL_TRI;
+
+// ---------- heightfield batu prosedural deterministik -> diffuse + normal map ----------
+let seed=44; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const hash2=(x,y)=>{let n=(x*374761393+y*668265263)|0;n=(n^(n>>13))*1274126177;return ((n^(n>>16))>>>0)/4294967295;};
+function vnoise(x,y){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;
+  const u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  return hash2(xi,yi)*(1-u)*(1-v)+hash2(xi+1,yi)*u*(1-v)+hash2(xi,yi+1)*(1-u)*v+hash2(xi+1,yi+1)*u*v;}
+const S=512, ROWH=64, BRW=128;
+const height=new Float32Array(S*S);
+const brickTone=new Float32Array(64);
+for(let i=0;i<64;i++)brickTone[i]=0.82+rnd()*0.36;
+function brickInfo(x,y){
+  const row=Math.floor(y/ROWH), off=(row%2)*BRW/2;
+  const bx=Math.floor((x+off)/BRW), lx=(x+off)%BRW, ly=y%ROWH;
+  return{row,bx,lx,ly,id:(row*8+bx)%64};
+}
+for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+  const b=brickInfo(x,y);
+  const d=Math.min(b.lx,BRW-b.lx,b.ly,ROWH-b.ly);
+  const bevel=Math.min(1,d/13); const bev=bevel*bevel*(3-2*bevel);
+  const dome=Math.sin(Math.PI*b.lx/BRW)*Math.sin(Math.PI*b.ly/ROWH);
+  const n=vnoise(x/26,y/26)*0.55+vnoise(x/9,y/9)*0.3+vnoise(x/3.5,y/3.5)*0.15;
+  height[y*S+x]=bev*(0.42+0.34*dome+0.30*n)+0.03*n;
+}
+function cnv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')];}
+const [diffC,diffX]=cnv(S,S), [normC,normX]=cnv(S,S);
+{const di=diffX.createImageData(S,S), ni=normX.createImageData(S,S);
+ const STR=2.6;
+ for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+   const i=y*S+x, b=brickInfo(x,y), h=height[i];
+   const n=vnoise(x/7,y/7)*0.5+vnoise(x/2.5,y/2.5)*0.5;
+   const mortar=h<0.16?0.45:1;
+   const tone=brickTone[b.id]*(0.72+0.42*h)*(0.86+0.28*n)*mortar;
+   di.data[i*4]=Math.min(255,168*tone); di.data[i*4+1]=Math.min(255,150*tone);
+   di.data[i*4+2]=Math.min(255,128*tone); di.data[i*4+3]=255;
+   const xl=height[y*S+Math.max(0,x-1)], xr=height[y*S+Math.min(S-1,x+1)];
+   const yu=height[Math.max(0,y-1)*S+x], yd=height[Math.min(S-1,y+1)*S+x];
+   let nx=-(xr-xl)*STR, ny=(yd-yu)*STR, nz=1;
+   const il=1/Math.hypot(nx,ny,nz); nx*=il; ny*=il; nz*=il;
+   ni.data[i*4]=(nx*0.5+0.5)*255; ni.data[i*4+1]=(ny*0.5+0.5)*255;
+   ni.data[i*4+2]=(nz*0.5+0.5)*255; ni.data[i*4+3]=255;
+ }
+ diffX.putImageData(di,0,0); normX.putImageData(ni,0,0);}
+document.getElementById('nmapSlot').appendChild(normC);
+const diffTex=new THREE.CanvasTexture(diffC); diffTex.colorSpace=THREE.SRGBColorSpace;
+const normTex=new THREE.CanvasTexture(normC);
+if(HQ){const m=renderer.capabilities.getMaxAnisotropy();diffTex.anisotropy=m;normTex.anisotropy=m;}
+
+// ---------- set: backdrop, lantai, dinding DATAR 2 segitiga + bingkai ----------
+const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(220,160),
+  new THREE.MeshBasicMaterial({color:0x16203a}));
+backdrop.position.set(0,6,-14); scene.add(backdrop);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(220,140),
+  new THREE.MeshStandardMaterial({color:0x1a2438,roughness:0.95}));
+floor.rotation.x=-Math.PI/2; floor.position.set(0,-20,34); floor.receiveShadow=true; scene.add(floor);
+
+const WALL_W=24, WALL_H=32, WALL_Y=-4;
+const wallMat=new THREE.MeshStandardMaterial({map:diffTex,normalMap:normTex,
+  normalScale:new THREE.Vector2(1.5,1.5),roughness:0.96,metalness:0});
+const wall=new THREE.Mesh(new THREE.PlaneGeometry(WALL_W,WALL_H),wallMat);
+wall.position.set(0,WALL_Y,0); wall.receiveShadow=true; scene.add(wall);
+// bingkai tepi (bukan bagian dinding): bikin siluet rata terbaca dari samping
+const frameMat=new THREE.MeshStandardMaterial({color:0x3d4c6e,roughness:0.8});
+function bar(w,h,x,y){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.55),frameMat);
+  m.position.set(x,y,0); m.castShadow=true; scene.add(m); return m;}
+bar(WALL_W+1.2,0.7,0,WALL_Y+WALL_H/2+0.35); bar(WALL_W+1.2,0.7,0,WALL_Y-WALL_H/2-0.35);
+bar(0.7,WALL_H,-WALL_W/2-0.35,WALL_Y);     bar(0.7,WALL_H, WALL_W/2+0.35,WALL_Y);
+
+// hantu wireframe relief (fase naif): grid terdisplace heightfield yang sama
+const ghostGeo=new THREE.PlaneGeometry(WALL_W,WALL_H,56,56);
+{const p=ghostGeo.attributes.position;
+ for(let i=0;i<p.count;i++){
+   const u=(p.getX(i)/WALL_W+0.5)*(S-1), v=(0.5-p.getY(i)/WALL_H)*(S-1);
+   p.setZ(i,height[Math.round(v)*S+Math.round(u)]*2.4);}
+ ghostGeo.computeVertexNormals();}
+const ghostMat=new THREE.MeshBasicMaterial({color:0x7dd87d,wireframe:true,
+  transparent:true,opacity:0});
+const ghost=new THREE.Mesh(ghostGeo,ghostMat);
+ghost.position.set(0,WALL_Y,0.35); scene.add(ghost);
+
+// ---------- cahaya: ambient rendah + matahari hangat yang DIGESER LIVE ----------
+scene.add(new THREE.HemisphereLight(0x8fa8d8,0x2c2a3e,0.55));
+const sun=new THREE.DirectionalLight(0xffd9a0,3.2);
+sun.castShadow=true; sun.shadow.mapSize.set(HQ?2048:1024,HQ?2048:1024);
+Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:160});
+sun.shadow.bias=-0.0006; scene.add(sun,sun.target);
+const sunBall=new THREE.Mesh(new THREE.SphereGeometry(1.5,20,16),
+  new THREE.MeshBasicMaterial({color:0xffe9bb}));
+scene.add(sunBall);
+const [glowC,glowX]=cnv(128,128);
+{const g=glowX.createRadialGradient(64,64,4,64,64,62);
+ g.addColorStop(0,'rgba(255,220,150,0.85)'); g.addColorStop(1,'rgba(255,220,150,0)');
+ glowX.fillStyle=g; glowX.fillRect(0,0,128,128);}
+const glowTex=new THREE.CanvasTexture(glowC);
+const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false}));
+sunGlow.scale.set(11,11,1); scene.add(sunGlow);
+
+// ---------- Vekto billboard point (aktor) + celebrate overlay outro ----------
+const manager=new THREE.LoadingManager();
+const loader=new THREE.TextureLoader(manager);
+const pointTex=loader.load('./sprites/vekto_point.png'); pointTex.colorSpace=THREE.SRGBColorSpace;
+const vekto=new THREE.Mesh(new THREE.PlaneGeometry(11.5,11.5),
+  new THREE.MeshBasicMaterial({map:pointTex,transparent:true,alphaTest:0.08,side:THREE.DoubleSide}));
+vekto.position.set(-8.6,-14.2,5); scene.add(vekto);
+const vShadow=new THREE.Mesh(new THREE.CircleGeometry(2.6,20),
+  new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.4,depthWrite:false}));
+vShadow.rotation.x=-Math.PI/2; vShadow.position.set(-8.6,-19.9,5); scene.add(vShadow);
+
+const panelEl=document.getElementById('panel');
+const phaseEl=document.getElementById('phase');
+const outroEl=document.getElementById('vektoOutro');
+const nmapEl=document.getElementById('nmapBox');
+panelEl.innerHTML=
+ `<span class="c-wall">SEGITIGA DINDING</span> <span class="n c-wall">${WALL_TRI}</span><br>`+
+ `<span class="c-rel">RELIEF SETARA</span> <span class="n c-rel">${RELIEF_TRI.toLocaleString('id-ID')}</span><br>`+
+ `<span class="c-save">DIHEMAT</span> <span class="n c-save">${SAVED.toLocaleString('id-ID')}</span>`;
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const smooth=v=>{v=clamp01(v);return v*v*(3-2*v);};
+const lerp=(a,b,t)=>a+(b-a)*t;
+let lastPhase=null;
+
+window.renderFrame=function(t){
+  // fase mengikuti timing VO (whisper): hook 0, naif 5.66, normalmap 18.64,
+  // pencahayaan 30.96, cahaya digeser 39.28, siluet samping 44.8,
+  // epilog 48.44, outro 57.26
+  const phase=t<5.66?'hook':t<18.64?'naif':t<30.96?'nmap':t<39.28?'light'
+    :t<44.8?'sweep':t<48.44?'side':t<57.26?'epilog':'outro';
+  // arah cahaya: menyamping kiri (hook) -> tengah (nmap) -> sapu besar (sweep)
+  // -> menyamping kanan (side/epilog), relief semu berubah mengikuti
+  let lx;
+  if(t<18.64)lx=lerp(-34,-26,smooth(t/18.64));
+  else if(t<30.96)lx=lerp(-26,-6,smooth((t-18.64)/12.3));
+  else if(t<39.28)lx=-6+14*Math.sin((t-30.96)/8.3*Math.PI);
+  else if(t<44.8)lx=lerp(-6,34,smooth((t-39.28)/5.5));
+  else lx=34;
+  const ly=10+3*Math.sin(t*0.35);
+  sun.position.set(lx,ly,20); sun.target.position.set(0,WALL_Y,0);
+  sunBall.position.set(lx*0.62,ly+1,19); sunGlow.position.copy(sunBall.position);
+  // hantu wireframe relief hanya fase naif
+  ghostMat.opacity=phase==='naif'?0.55*smooth((t-5.66)/2)*(1-smooth((t-16.6)/2)):0;
+  ghost.visible=ghostMat.opacity>0.01;
+  // inset normal map saat trik dijelaskan
+  nmapEl.style.display=(phase==='nmap'||phase==='light')?'block':'none';
+  const phaseTxt={hook:'kasar, tapi cuma 2 segitiga',naif:'tiap tonjolan jadi poligon',
+    nmap:'arah permukaan palsu per piksel',light:'cahaya dihitung dari arah palsu',
+    sweep:'cahaya digeser, relief berubah',side:'dari samping: rata sempurna',
+    epilog:'kasarnya lukisan arah cahaya',outro:''}[phase];
+  if(phaseTxt!==lastPhase){phaseEl.textContent=phaseTxt;lastPhase=phaseTxt;}
+  // Vekto billboard selalu menghadap kamera (tegak), memantul halus
+  vekto.position.y=-14.2+Math.abs(Math.sin(t*2.4))*0.45;
+  vekto.lookAt(camera.position.x,vekto.position.y,camera.position.z);
+  outroEl.style.display=phase==='outro'?'block':'none';
+  if(phase==='outro')outroEl.style.transform=`translateY(${(-Math.abs(Math.sin(t*5))*26).toFixed(1)}px)`;
+  // kamera: depan -> menyamping membuktikan siluet rata -> kembali depan.
+  // Jalur bebas oklusi: hanya lantai + dinding tengah + Vekto rendah kiri.
+  let cx,cy,cz,tx=0,ty=-3;
+  if(t<39.28){const p=smooth(t/39.28);cx=lerp(-5,4,p);cy=lerp(2,0,p);cz=lerp(56,52,p);}
+  else if(t<44.8){cx=4;cy=0;cz=52;}
+  else if(t<46.4){const p=smooth((t-44.8)/1.6);cx=lerp(4,43,p);cy=lerp(0,3,p);cz=lerp(52,13,p);}
+  else if(t<48.44){cx=43;cy=3;cz=13;}
+  else if(t<50.2){const p=smooth((t-48.44)/1.76);cx=lerp(43,0,p);cy=lerp(3,1,p);cz=lerp(13,54,p);}
+  else{const p=smooth((t-50.2)/(DUR-50.2));cx=lerp(0,-3,p);cy=1;cz=lerp(54,52,p);}
+  camera.position.set(cx,cy,cz);
+  camera.lookAt(tx,ty,0);
+  renderer.render(scene,camera);
+};
+manager.onLoad=()=>{window.__ready=true;};
+setTimeout(()=>{window.__ready=true;},4000);
+}catch(e){window.__err=String(e&&e.stack||e);}
+</script></body></html>
