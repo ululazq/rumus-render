@@ -55,13 +55,14 @@ const camera=new THREE.PerspectiveCamera(52,W/H,0.5,400);
 // Model angka episode (dihitung di kode, bukan karangan panel):
 // 1 unit scene = 10 cm (dinding 24 unit = 2,4 m). Poster 15x21 unit.
 // Grid sel poster 90x126 = 11.340 sel. Ketelitian kedalaman efektif model
-// EPSK=0,01 unit (1 mm): peluang sel kalah berebut = 0,5*EPSK/(jarak+EPSK).
+// EPSK=0,01 unit (1 mm): peluang sel kalah berebut = 0,5*(EPSK/(jarak+EPSK))^2.
 // Sel berkedip dihitung persis per frame: hash sel deterministik < peluang,
 // paritas frame membalik hash sehingga pemenang berganti tiap frame.
 const COLS=90, ROWS=126, CELLS=COLS*ROWS, EPSK=0.01;
-const cellHash=(cx,cy,par)=>{let n=(cx*374761393+cy*668265263+par*974634211)|0;
-  n=(n^(n>>13))*1274126177;return ((n^(n>>16))>>>0)/4294967295;};
-const flickerAmt=d=>0.5*EPSK/(d+EPSK);
+const cellHash=(cx,cy,par)=>{let n=Math.imul(cx,374761393)+Math.imul(cy,668265263)
+  +Math.imul(par,974634211);n=Math.imul(n^(n>>>13),1274126177);
+  return ((n^(n>>>16))>>>0)/4294967296;};
+const flickerAmt=d=>{const r=EPSK/(d+EPSK);return 0.5*r*r;};
 function countFlicker(d,par){const a=flickerAmt(d);let c=0;
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(cellHash(x,y,par)<a)c++;
   return c;}
