@@ -141,8 +141,9 @@ postMat.onBeforeCompile=sh=>{
     .replace('#include <common>',`#include <common>
       varying vec2 vPostUv;uniform float uAmt;uniform float uPar;
       float cellHash(vec2 c,float par){
-        float n=sin(dot(c+par*57.0,vec2(127.1,311.7)))*43758.5453;
-        return fract(n);}`)
+        uint n=uint(c.x)*374761393u+uint(c.y)*668265263u+uint(par)*974634211u;
+        n=(n^(n>>13u))*1274126177u;
+        return float(n^(n>>16u))/4294967296.0;}`)
     .replace('#include <map_fragment>',`#include <map_fragment>
       vec2 cell=floor(vPostUv*vec2(${COLS}.0,${ROWS}.0));
       if(cellHash(cell,uPar)<uAmt)discard;`);
