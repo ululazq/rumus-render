@@ -105,8 +105,8 @@ const [zC,zX]=cnv(272,362);
  const g=zX.createLinearGradient(0,0,0,362);
  g.addColorStop(0,'#3a4a66');g.addColorStop(1,'#5a6f92');
  zX.fillStyle=g;zX.fillRect(26,20,220,300);            // dinding
- zX.fillStyle='#dfe9f5';zX.fillRect(66,58,140,196);    // poster lebih dekat
- zX.fillStyle='#ffffff';zX.beginPath();zX.arc(56,292,26,0,Math.PI*2);zX.fill(); // Vekto terdekat
+ zX.fillStyle='#aebfd8';zX.fillRect(66,58,140,196);    // poster lebih dekat
+ zX.fillStyle='#e8f0fa';zX.beginPath();zX.arc(56,292,26,0,Math.PI*2);zX.fill(); // Vekto terdekat
  zX.fillStyle='#8fa5c4';zX.fillRect(0,330,272,32);}    // lantai
 document.getElementById('zSlot').appendChild(zC);
 
@@ -214,7 +214,9 @@ window.renderFrame=function(t){
   const par=Math.floor(t*30)%2;
   postUniforms.uAmt.value=flickerAmt(d);
   postUniforms.uPar.value=par;
-  poster.position.z=d;postEdge.position.z=d-0.05;
+  // basis +0,002 unit: poster tidak koplanar persis (satu segitiga kalah
+  // z-buffer asli), patchwork sel kalah yang tampil; panel tetap jarak d.
+  poster.position.z=d+0.002;postEdge.position.z=d-0.048;
   // panel live: jarak cm + sel berkedip terhitung persis frame ini
   const flick=countFlicker(d,par);
   const panel=
