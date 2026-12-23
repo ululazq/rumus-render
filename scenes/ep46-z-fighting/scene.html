@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+ html,body{margin:0;padding:0;background:#0e1420;overflow:hidden}
+ #wrap{position:relative;width:1080px;height:1920px}
+ canvas{display:block}
+ .ov{position:absolute;left:0;width:1080px;text-align:center;font-family:'Noto Sans',sans-serif;color:#fff;pointer-events:none}
+ #badge{top:64px;font-size:34px;font-weight:800;letter-spacing:4px;color:#0e1420}
+ #badge span{background:#7dd87d;border-radius:999px;padding:12px 34px}
+ #title{top:150px;font-size:74px;font-weight:800;line-height:1.15;text-shadow:0 4px 0 #000,0 0 28px rgba(0,0,0,.65);padding:0 60px;box-sizing:border-box}
+ #title .hl{color:#7dd87d}
+ #counter{top:336px}
+ #counter .panel{display:inline-block;background:rgba(10,16,28,.84);border:3px solid rgba(125,216,125,.55);
+  border-radius:28px;padding:20px 42px;font-size:42px;font-weight:800;line-height:1.45;text-align:left;
+  box-shadow:0 10px 40px rgba(0,0,0,.5)}
+ #counter .n{display:inline-block;min-width:190px;text-align:right;font-variant-numeric:tabular-nums}
+ .c-dist{color:#7dd87d}.c-flick{color:#f5b64c}.c-surf{color:#cfe0f5}
+ #phase{bottom:470px;font-size:50px;text-align:left;font-weight:800;line-height:1.25;
+  text-shadow:0 3px 0 #000,0 0 20px rgba(0,0,0,.7);padding:0 60px 0 340px;box-sizing:border-box}
+ #brand{bottom:110px;font-size:38px;font-weight:700;color:#cfe8cf;text-shadow:0 2px 0 #000}
+ #vektoOutro{position:absolute;right:36px;bottom:300px;width:330px;pointer-events:none;
+  filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))}
+ #zBox{position:absolute;right:44px;top:640px;width:308px;pointer-events:none;display:none;
+  background:rgba(10,16,28,.88);border:3px solid rgba(150,170,255,.7);border-radius:24px;
+  padding:16px 16px 10px;box-sizing:border-box;text-align:center}
+ #zBox .lab{font-family:'Noto Sans',sans-serif;font-size:30px;font-weight:800;letter-spacing:2px;color:#b9c8ff}
+ #zBox canvas{width:272px;height:362px;border-radius:12px}
+</style></head>
+<body><div id="wrap">
+ <div class="ov" id="badge"><span>Z-BUFFER</span></div>
+ <div class="ov" id="title">jarak 0, tetap<br><span class="hl">berkedip</span></div>
+ <div class="ov" id="counter"><div class="panel" id="panel"></div></div>
+ <div id="zBox"><div class="lab">Z-BUFFER</div><div id="zSlot"></div></div>
+ <div class="ov" id="phase"></div>
+ <img id="vektoOutro" src="./sprites/vekto_celebrate.png" style="display:none">
+ <div class="ov" id="brand">Rumus di Balik Game</div>
+</div>
+<script type="importmap">{"imports":{"three":"../_lib/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+try{
+const W=1080,H=1920,DUR=59.9;
+const HQ=new URLSearchParams(location.search).get('hq')==='1';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(HQ?2:1);renderer.setSize(W,H);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
+document.getElementById('wrap').prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0e1420);
+scene.fog=new THREE.FogExp2(0x0e1420,0.0035);
+const camera=new THREE.PerspectiveCamera(52,W/H,0.5,400);
+
+// Model angka episode (dihitung di kode, bukan karangan panel):
+// 1 unit scene = 10 cm (dinding 24 unit = 2,4 m). Poster 15x21 unit.
+// Grid sel poster 90x126 = 11.340 sel. Ketelitian kedalaman efektif model
+// EPSK=0,01 unit (1 mm): peluang sel kalah berebut = 0,5*EPSK/(jarak+EPSK).
+// Sel berkedip dihitung persis per frame: hash sel deterministik < peluang,
+// paritas frame membalik hash sehingga pemenang berganti tiap frame.
+const COLS=90, ROWS=126, CELLS=COLS*ROWS, EPSK=0.01;
+const cellHash=(cx,cy,par)=>{let n=(cx*374761393+cy*668265263+par*974634211)|0;
+  n=(n^(n>>13))*1274126177;return ((n^(n>>16))>>>0)/4294967295;};
+const flickerAmt=d=>0.5*EPSK/(d+EPSK);
+function countFlicker(d,par){const a=flickerAmt(d);let c=0;
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(cellHash(x,y,par)<a)c++;
+  return c;}
+
+function cnv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')];}
+let seed=46; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+
+// tekstur dinding bata hangat prosedural
+const [wallC,wallX]=cnv(512,682);
+{wallX.fillStyle='#4a3a30';wallX.fillRect(0,0,512,682);
+ const ROWH=64,BRW=128;
+ for(let row=0;row<11;row++){const off=(row%2)*BRW/2;
+  for(let q=-1;q<5;q++){const bx=q*BRW+off,by=row*ROWH,tone=0.8+rnd()*0.38;
+   wallX.fillStyle=`rgb(${168*tone|0},${132*tone|0},${104*tone|0})`;
+   wallX.beginPath();wallX.roundRect(bx+4,by+4,BRW-8,ROWH-8,10);wallX.fill();
+   wallX.fillStyle='rgba(255,240,210,0.20)';wallX.fillRect(bx+8,by+6,BRW-16,7);
+   wallX.fillStyle='rgba(0,0,0,0.28)';wallX.fillRect(bx+8,by+ROWH-13,BRW-16,7);}}
+ for(let i=0;i<2600;i++){wallX.fillStyle=rnd()<0.5?'rgba(0,0,0,0.16)':'rgba(255,246,225,0.13)';
+  wallX.fillRect(rnd()*512,rnd()*682,3,3);}}
+const wallTex=new THREE.CanvasTexture(wallC);wallTex.colorSpace=THREE.SRGBColorSpace;
+
+// tekstur poster mint kontras: lingkaran + sigma (props kosakata Vekto)
+const [postC,postX]=cnv(512,717);
+{const g=postX.createLinearGradient(0,0,0,717);
+ g.addColorStop(0,'#b8f0c8');g.addColorStop(1,'#5ec98a');
+ postX.fillStyle=g;postX.fillRect(0,0,512,717);
+ postX.strokeStyle='#0e3a24';postX.lineWidth=18;postX.strokeRect(18,18,476,681);
+ postX.strokeStyle='rgba(14,58,36,0.55)';postX.lineWidth=10;
+ for(const r of[70,120,170]){postX.beginPath();postX.arc(256,300,r,0,Math.PI*2);postX.stroke();}
+ postX.fillStyle='#0e3a24';postX.font='900 300px "Noto Sans",sans-serif';
+ postX.textAlign='center';postX.textBaseline='middle';postX.fillText('Σ',256,312);
+ postX.font='900 64px "Noto Sans",sans-serif';postX.fillText('RUMUS',256,600);
+ postX.fillStyle='#f5b64c';postX.fillRect(106,648,300,14);}
+const postTex=new THREE.CanvasTexture(postC);postTex.colorSpace=THREE.SRGBColorSpace;
+if(HQ){const m=renderer.capabilities.getMaxAnisotropy();wallTex.anisotropy=m;postTex.anisotropy=m;}
+
+// inset z-buffer: peta jarak grayscale (terang = dekat) digambar dari geometri scene
+const [zC,zX]=cnv(272,362);
+{zX.fillStyle='#101828';zX.fillRect(0,0,272,362);
+ const g=zX.createLinearGradient(0,0,0,362);
+ g.addColorStop(0,'#3a4a66');g.addColorStop(1,'#5a6f92');
+ zX.fillStyle=g;zX.fillRect(26,20,220,300);            // dinding
+ zX.fillStyle='#dfe9f5';zX.fillRect(66,58,140,196);    // poster lebih dekat
+ zX.fillStyle='#ffffff';zX.beginPath();zX.arc(56,292,26,0,Math.PI*2);zX.fill(); // Vekto terdekat
+ zX.fillStyle='#8fa5c4';zX.fillRect(0,330,272,32);}    // lantai
+document.getElementById('zSlot').appendChild(zC);
+
+// ---------- set ----------
+const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(220,160),
+  new THREE.MeshBasicMaterial({color:0x16203a}));
+backdrop.position.set(0,6,-14);scene.add(backdrop);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(220,140),
+  new THREE.MeshStandardMaterial({color:0x1a2438,roughness:0.95}));
+floor.rotation.x=-Math.PI/2;floor.position.set(0,-20,34);floor.receiveShadow=true;scene.add(floor);
+
+const WALL_W=24,WALL_H=32,WALL_Y=-4;
+const wall=new THREE.Mesh(new THREE.PlaneGeometry(WALL_W,WALL_H),
+  new THREE.MeshStandardMaterial({map:wallTex,roughness:0.96,metalness:0}));
+wall.position.set(0,WALL_Y,0);wall.receiveShadow=true;scene.add(wall);
+const frameMat=new THREE.MeshStandardMaterial({color:0x3d4c6e,roughness:0.8});
+function bar(w,h,x,y){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.55),frameMat);
+  m.position.set(x,y,0);m.castShadow=true;scene.add(m);return m;}
+bar(WALL_W+1.2,0.7,0,WALL_Y+WALL_H/2+0.35);bar(WALL_W+1.2,0.7,0,WALL_Y-WALL_H/2-0.35);
+bar(0.7,WALL_H,-WALL_W/2-0.35,WALL_Y);bar(0.7,WALL_H,WALL_W/2+0.35,WALL_Y);
+
+// poster: bidang kedua yang berebut. Shader membuang sel yang kalah berebut
+// kedalaman (hash sel + paritas frame), dinding di belakangnya tampil di sel itu.
+const postUniforms={uAmt:{value:0.5},uPar:{value:0}};
+const postMat=new THREE.MeshStandardMaterial({map:postTex,roughness:0.85,metalness:0});
+postMat.onBeforeCompile=sh=>{
+  sh.uniforms.uAmt=postUniforms.uAmt;sh.uniforms.uPar=postUniforms.uPar;
+  sh.vertexShader=sh.vertexShader
+    .replace('#include <common>','#include <common>\nvarying vec2 vPostUv;')
+    .replace('#include <uv_vertex>','#include <uv_vertex>\nvPostUv=uv;');
+  sh.fragmentShader=sh.fragmentShader
+    .replace('#include <common>',`#include <common>
+      varying vec2 vPostUv;uniform float uAmt;uniform float uPar;
+      float cellHash(vec2 c,float par){
+        float n=sin(dot(c+par*57.0,vec2(127.1,311.7)))*43758.5453;
+        return fract(n);}`)
+    .replace('#include <map_fragment>',`#include <map_fragment>
+      vec2 cell=floor(vPostUv*vec2(${COLS}.0,${ROWS}.0));
+      if(cellHash(cell,uPar)<uAmt)discard;`);
+};
+postMat.customProgramCacheKey=()=>'ep46-poster';
+const poster=new THREE.Mesh(new THREE.PlaneGeometry(15,21),postMat);
+poster.position.set(1.5,-2.5,0);poster.castShadow=true;scene.add(poster);
+// tepi poster (ketebalan kertas) supaya celah terbaca dari samping
+const postEdge=new THREE.Mesh(new THREE.BoxGeometry(15.15,21.15,0.06),
+  new THREE.MeshStandardMaterial({color:0xe8f5e9,roughness:0.9}));
+postEdge.position.set(1.5,-2.5,-0.05);scene.add(postEdge);
+
+// dua bidang berpotongan (fase naif): tidak ada urutan gambar yang selalu benar
+const crossGrp=new THREE.Group();
+const crossA=new THREE.Mesh(new THREE.PlaneGeometry(7.5,9.5),
+  new THREE.MeshStandardMaterial({color:0x7dd87d,transparent:true,opacity:0.82,side:THREE.DoubleSide,roughness:0.7}));
+const crossB=new THREE.Mesh(new THREE.PlaneGeometry(7.5,9.5),
+  new THREE.MeshStandardMaterial({color:0xf5b64c,transparent:true,opacity:0.82,side:THREE.DoubleSide,roughness:0.7}));
+crossA.rotation.y=0.65;crossB.rotation.y=-0.65;
+crossGrp.add(crossA,crossB);crossGrp.position.set(7.6,-13.5,7);crossGrp.visible=false;
+scene.add(crossGrp);
+
+scene.add(new THREE.HemisphereLight(0x8fa8d8,0x2c2a3e,0.6));
+const sun=new THREE.DirectionalLight(0xffd9a0,3.0);
+sun.castShadow=true;sun.shadow.mapSize.set(HQ?2048:1024,HQ?2048:1024);
+Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:160});
+sun.shadow.bias=-0.0006;sun.position.set(-26,16,30);sun.target.position.set(0,WALL_Y,0);
+scene.add(sun,sun.target);
+
+// Vekto billboard point + celebrate overlay outro (pola ep44)
+const manager=new THREE.LoadingManager();
+const loader=new THREE.TextureLoader(manager);
+const pointTex=loader.load('./sprites/vekto_point.png');pointTex.colorSpace=THREE.SRGBColorSpace;
+const vekto=new THREE.Mesh(new THREE.PlaneGeometry(9.5,9.5),
+  new THREE.MeshBasicMaterial({map:pointTex,transparent:true,alphaTest:0.08,side:THREE.DoubleSide}));
+vekto.position.set(-9.3,-15.3,5);scene.add(vekto);
+const vShadow=new THREE.Mesh(new THREE.CircleGeometry(2.6,20),
+  new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.4,depthWrite:false}));
+vShadow.rotation.x=-Math.PI/2;vShadow.position.set(-9.3,-19.9,5);scene.add(vShadow);
+
+const panelEl=document.getElementById('panel');
+const phaseEl=document.getElementById('phase');
+const outroEl=document.getElementById('vektoOutro');
+const zEl=document.getElementById('zBox');
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const smooth=v=>{v=clamp01(v);return v*v*(3-2*v);};
+const lerp=(a,b,t)=>a+(b-a)*t;
+let lastPhase=null,lastPanel='';
+
+// jarak poster-dinding (unit) mengikuti timing VO:
+// hook 0 (berhimpit), z-buffer 0,35 (terpisah, terdekat menang bersih),
+// masalah menyusut ke 0, obat dipisah ke 0,5 unit = 5,0 cm.
+function distAt(t){
+  if(t<15.6)return 0;
+  if(t<17.5)return lerp(0,0.35,smooth((t-15.6)/1.9));
+  if(t<28.12)return 0.35;
+  if(t<33.16)return lerp(0.35,0,smooth((t-28.12)/5.04));
+  if(t<42.04)return 0;
+  if(t<47.0)return lerp(0,0.5,smooth((t-42.04)/4.96));
+  return 0.5;
+}
+
+window.renderFrame=function(t){
+  // fase mengikuti timing VO (whisper): hook 0, naif 4.9, z-buffer 15.6,
+  // masalah/z-fighting 28.12, obat 42.04, epilog 51.68, outro 55.96
+  const phase=t<4.9?'hook':t<15.6?'naif':t<28.12?'zbuf':t<42.04?'fight'
+    :t<51.68?'obat':t<55.96?'epilog':'outro';
+  const d=distAt(t);
+  const par=Math.floor(t*30)%2;
+  postUniforms.uAmt.value=flickerAmt(d);
+  postUniforms.uPar.value=par;
+  poster.position.z=d;postEdge.position.z=d-0.05;
+  // panel live: jarak cm + sel berkedip terhitung persis frame ini
+  const flick=countFlicker(d,par);
+  const panel=
+   `<span class="c-dist">JARAK BIDANG</span> <span class="n c-dist">${(d*10).toFixed(1).replace('.',',')} cm</span><br>`+
+   `<span class="c-flick">SEL BERKEDIP</span> <span class="n c-flick">${flick.toLocaleString('id-ID')}</span><br>`+
+   `<span class="c-surf">PERMUKAAN</span> <span class="n c-surf">2 berebut</span>`;
+  if(panel!==lastPanel){panelEl.innerHTML=panel;lastPanel=panel;}
+  // bidang berpotongan hanya fase naif, berputar pelan
+  crossGrp.visible=phase==='naif';
+  if(crossGrp.visible){const s=smooth((t-4.9)/1.2)*(1-smooth((t-14.4)/1.2));
+    crossGrp.scale.setScalar(Math.max(0.001,s));
+    crossGrp.rotation.y=Math.sin(t*0.55)*0.5;}
+  zEl.style.display=phase==='zbuf'?'block':'none';
+  const phaseTxt=phase==='hook'?'jarak nol, pemenang berganti'
+    :phase==='naif'?(t<10.06?'digambar urut jauh ke dekat':'berpotongan: urutan selalu salah')
+    :phase==='zbuf'?(t<20.12?'catatan jarak tiap piksel':'yang terdekat selalu menang')
+    :phase==='fight'?(t<33.16?'poster ditempel makin berhimpit'
+      :t<40.18?'selisih kalah dari ketelitian angka':'itulah z-fighting')
+    :phase==='obat'?(t<46.94?'pisahkan beberapa sentimeter'
+      :t<48.52?'tambah polygon offset':'rapatkan near-far kamera')
+    :phase==='epilog'?'dindingnya tidak pernah bergerak':'';
+  if(phaseTxt!==lastPhase){phaseEl.textContent=phaseTxt;lastPhase=phaseTxt;}
+  vekto.position.y=-15.3+Math.abs(Math.sin(t*2.4))*0.45;
+  vekto.lookAt(camera.position.x,vekto.position.y,camera.position.z);
+  outroEl.style.display=phase==='outro'?'block':'none';
+  if(phase==='outro')outroEl.style.transform=`translateY(${(-Math.abs(Math.sin(t*5))*26).toFixed(1)}px)`;
+  // kamera: depan, dorong dekat saat z-fighting, menyamping saat obat
+  // membuktikan celah poster-dinding, kembali depan. Bebas oklusi:
+  // hanya lantai + dinding tengah + Vekto rendah kiri, termasuk frame akhir.
+  let cx,cy,cz;
+  if(t<28.12){const p=smooth(t/28.12);cx=lerp(-4,3,p);cy=lerp(2,0,p);cz=lerp(56,53,p);}
+  else if(t<42.04){const p=smooth((t-28.12)/13.92);cx=lerp(3,1,p);cy=0;cz=lerp(53,45,p);}
+  else if(t<47.0){cx=1;cy=0;cz=45;}
+  else if(t<49.2){const p=smooth((t-47.0)/2.2);cx=lerp(1,20,p);cy=lerp(0,2,p);cz=lerp(45,34,p);}
+  else if(t<51.68){cx=20;cy=2;cz=34;}
+  else if(t<53.6){const p=smooth((t-51.68)/1.92);cx=lerp(20,0,p);cy=lerp(2,1,p);cz=lerp(34,54,p);}
+  else{const p=smooth((t-53.6)/(DUR-53.6));cx=lerp(0,-3,p);cy=1;cz=lerp(54,52,p);}
+  // getar mikro paritas frame saat berebut: pemenang sel berganti tiap frame
+  if(d<0.02)cx+=(par?0.035:-0.035);
+  camera.position.set(cx,cy,cz);
+  camera.lookAt(0,-3,0);
+  renderer.render(scene,camera);
+};
+manager.onLoad=()=>{window.__ready=true;};
+setTimeout(()=>{window.__ready=true;},4000);
+}catch(e){window.__err=String(e&&e.stack||e);}
+</script></body></html>
