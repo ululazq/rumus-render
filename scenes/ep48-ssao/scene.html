@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+ html,body{margin:0;padding:0;background:#0e1420;overflow:hidden}
+ #wrap{position:relative;width:1080px;height:1920px}
+ canvas{display:block}
+ .ov{position:absolute;left:0;width:1080px;text-align:center;font-family:'Noto Sans',sans-serif;color:#fff;pointer-events:none}
+ #badge{top:64px;font-size:34px;font-weight:800;letter-spacing:4px;color:#0e1420}
+ #badge span{background:#7dd87d;border-radius:999px;padding:12px 34px}
+ #title{top:150px;font-size:74px;font-weight:800;line-height:1.15;text-shadow:0 4px 0 #000,0 0 28px rgba(0,0,0,.65);padding:0 60px;box-sizing:border-box}
+ #title .hl{color:#7dd87d}
+ #counter{top:336px}
+ #counter .panel{display:inline-block;background:rgba(10,16,28,.84);border:3px solid rgba(125,216,125,.55);
+  border-radius:28px;padding:20px 42px;font-size:42px;font-weight:800;line-height:1.45;text-align:left;
+  box-shadow:0 10px 40px rgba(0,0,0,.5)}
+ #counter .n{display:inline-block;min-width:210px;text-align:right;font-variant-numeric:tabular-nums}
+ .c-on{color:#7dd87d}.c-dark{color:#f5b64c}.c-samp{color:#cfe0f5}
+ #phase{bottom:470px;font-size:50px;text-align:left;font-weight:800;line-height:1.25;
+  text-shadow:0 3px 0 #000,0 0 20px rgba(0,0,0,.7);padding:0 60px 0 340px;box-sizing:border-box}
+ #brand{bottom:110px;font-size:38px;font-weight:700;color:#cfe8cf;text-shadow:0 2px 0 #000}
+ #vektoOutro{position:absolute;right:36px;bottom:300px;width:330px;pointer-events:none;
+  filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))}
+</style></head>
+<body><div id="wrap">
+ <div class="ov" id="badge"><span>SSAO</span></div>
+ <div class="ov" id="title">sudut gelap,<br><span class="hl">tanpa lampu</span></div>
+ <div class="ov" id="counter"><div class="panel" id="panel"></div></div>
+ <div class="ov" id="phase"></div>
+ <img id="vektoOutro" src="./sprites/vekto_celebrate.png" style="display:none">
+ <div class="ov" id="brand">Rumus di Balik Game</div>
+</div>
+<script type="importmap">{"imports":{"three":"../_lib/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+try{
+const W=1080,H=1920,DUR=57.6;
+const HQ=new URLSearchParams(location.search).get('hq')==='1';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(HQ?2:1);renderer.setSize(W,H);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+document.getElementById('wrap').prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0e1420);
+scene.fog=new THREE.FogExp2(0x0e1420,0.0028);
+const camera=new THREE.PerspectiveCamera(52,W/H,0.5,400);
+
+// Model AO episode (dihitung beneran, bukan karangan panel):
+// 9 kotak penghalang (lantai, 2 dinding, peti x3, meja, tong, bola).
+// ao(p) = clamp(1 - sum 0,38*(1-d/6)^2 untuk d<6, 0,25, 1), d = jarak
+// titik ke kotak penghalang lain (bukan dirinya). Shader tiap permukaan
+// memakai rumus yang sama; panel menghitung grid sampel lantai+dinding
+// 10.268 titik dan menghitung yang ao<0,85 (digelapkan) saat SSAO nyala.
+const BOXES=[
+ [[3.5,-14.5,7],[16.5,.5,13]],[[3.5,2,-6.5],[16.5,16,.5]],[[-13.5,2,7],[.5,16,13]],
+ [[-6,-10.5,-2],[3.5,3.5,3.5]],[[-6,-4.5,-2.5],[2.5,2.5,2.5]],[[6,-11,2],[3,3,3]],
+ [[7,-5.5,-3],[6,.4,3.5]],[[12,-10,-4],[2.6,4,2.6]],[[1,-11.8,6],[2.2,2.2,2.2]]];
+function aoAt(p,self){let occ=0;BOXES.forEach((b,i)=>{if(i===self)return;
+  const dx=Math.max(Math.abs(p[0]-b[0][0])-b[1][0],0),
+        dy=Math.max(Math.abs(p[1]-b[0][1])-b[1][1],0),
+        dz=Math.max(Math.abs(p[2]-b[0][2])-b[1][2],0);
+  const d=Math.hypot(dx,dy,dz);
+  if(d<6)occ+=0.38*Math.pow(1-d/6,2);});
+  return Math.max(0.25,Math.min(1,1-occ));}
+let SAMP_TOTAL=0,SAMP_DARK=0;
+for(let x=-12.5;x<=19;x+=.5)for(let z=-5.5;z<=19;z+=.5){SAMP_TOTAL++;if(aoAt([x,-13.99,z],0)<0.85)SAMP_DARK++;}
+for(let x=-12.5;x<=19;x+=.5)for(let y=-13.5;y<=17;y+=.5){SAMP_TOTAL++;if(aoAt([x,y,-5.99],1)<0.85)SAMP_DARK++;}
+for(let z=-5.5;z<=19;z+=.5)for(let y=-13.5;y<=17;y+=.5){SAMP_TOTAL++;if(aoAt([-12.99,y,z],2)<0.85)SAMP_DARK++;}
+
+const uAO={value:1};
+const boxC={value:BOXES.map(b=>new THREE.Vector3(...b[0]))};
+const boxH={value:BOXES.map(b=>new THREE.Vector3(...b[1]))};
+function aoMaterial(opts,self){
+  const m=new THREE.MeshStandardMaterial(opts);
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.uAO=uAO;sh.uniforms.uBoxC=boxC;sh.uniforms.uBoxH=boxH;
+    sh.uniforms.uSelf={value:self};
+    sh.vertexShader=sh.vertexShader
+      .replace('#include <common>','#include <common>\nvarying vec3 vWPos;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvWPos=(modelMatrix*vec4(position,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader
+      .replace('#include <common>',`#include <common>
+        varying vec3 vWPos;uniform float uAO;uniform int uSelf;
+        uniform vec3 uBoxC[9];uniform vec3 uBoxH[9];
+        float aoFactor(vec3 p){float occ=0.0;
+          for(int i=0;i<9;i++){if(i==uSelf)continue;
+            vec3 q=max(abs(p-uBoxC[i])-uBoxH[i],0.0);
+            float d=length(q);
+            if(d<6.0){float r=1.0-d/6.0;occ+=0.38*r*r;}}
+          return clamp(1.0-occ,0.25,1.0);}`)
+      .replace('#include <opaque_fragment>',
+        'outgoingLight*=mix(1.0,aoFactor(vWPos),uAO);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey=()=>'ep48-ao-'+self;
+  return m;
+}
+
+function cnv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')];}
+let seed=48; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+// tekstur dinding plester hangat + lantai papan prosedural
+const [wallC,wallX]=cnv(512,512);
+{wallX.fillStyle='#cbb59a';wallX.fillRect(0,0,512,512);
+ for(let i=0;i<5200;i++){const t=rnd();wallX.fillStyle=t<.5?'rgba(90,70,50,0.10)':'rgba(255,244,220,0.10)';
+  wallX.fillRect(rnd()*512,rnd()*512,3,3);}
+ wallX.strokeStyle='rgba(90,70,50,0.25)';wallX.lineWidth=3;
+ for(let y=0;y<=512;y+=128){wallX.beginPath();wallX.moveTo(0,y);wallX.lineTo(512,y);wallX.stroke();}
+ for(let x=0;x<=512;x+=170){wallX.beginPath();wallX.moveTo(x,0);wallX.lineTo(x,512);wallX.stroke();}}
+const wallTex=new THREE.CanvasTexture(wallC);wallTex.colorSpace=THREE.SRGBColorSpace;
+wallTex.wrapS=wallTex.wrapT=THREE.RepeatWrapping;wallTex.repeat.set(2,2);
+const [floorC,floorX]=cnv(512,512);
+{floorX.fillStyle='#8a6a4a';floorX.fillRect(0,0,512,512);
+ for(let r=0;r<6;r++){const tone=0.85+rnd()*0.3;
+  floorX.fillStyle=`rgb(${150*tone|0},${112*tone|0},${76*tone|0})`;
+  floorX.fillRect(0,r*86,512,82);
+  floorX.fillStyle='rgba(60,40,24,0.5)';floorX.fillRect(0,r*86+82,512,4);
+  for(let i=0;i<26;i++){floorX.strokeStyle='rgba(90,60,36,0.28)';floorX.lineWidth=2;
+   const y=r*86+8+rnd()*68;floorX.beginPath();floorX.moveTo(0,y);
+   floorX.bezierCurveTo(170,y+rnd()*6-3,340,y+rnd()*6-3,512,y);floorX.stroke();}}}
+const floorTex=new THREE.CanvasTexture(floorC);floorTex.colorSpace=THREE.SRGBColorSpace;
+floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping;floorTex.repeat.set(2,2);
+if(HQ){const m=renderer.capabilities.getMaxAnisotropy();wallTex.anisotropy=m;floorTex.anisotropy=m;}
+
+// ---------- set: sudut ruangan terbuka ke kamera ----------
+const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(240,180),
+  new THREE.MeshBasicMaterial({color:0x16203a}));
+backdrop.position.set(0,10,-16);scene.add(backdrop);
+function box(w,h,d,x,y,z,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;}
+const floor=box(33,1,26,3.5,-14.5,7,aoMaterial({map:floorTex,roughness:0.95},0));
+const backWall=box(33,32,1,3.5,2,-6.5,aoMaterial({map:wallTex,roughness:0.96},1));
+const leftWall=box(1,32,26,-13.5,2,7,aoMaterial({map:wallTex,color:0xd8c8b0,roughness:0.96},2));
+const crateMatA=aoMaterial({color:0xb08954,roughness:0.9},3);
+const crateMatB=aoMaterial({color:0x7dd87d,roughness:0.85},4);
+const crateMatC=aoMaterial({color:0xf5b64c,roughness:0.85},5);
+box(7,7,7,-6,-10.5,-2,crateMatA);
+box(5,5,5,-6,-4.5,-2.5,crateMatB);
+box(6,6,6,6,-11,2,crateMatC);
+// rangka tepi peti biar terbaca
+const edgeMat=new THREE.LineBasicMaterial({color:0x2c2118,transparent:true,opacity:0.55});
+for(const [w,h,d,x,y,z] of [[7,7,7,-6,-10.5,-2],[5,5,5,-6,-4.5,-2.5],[6,6,6,6,-11,2]]){
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w+.04,h+.04,d+.04)),edgeMat);
+  e.position.set(x,y,z);scene.add(e);}
+// meja: papan + 4 kaki (kolongnya gelap kontak)
+box(12,.8,7,7,-5.5,-3,aoMaterial({color:0x9a7a56,roughness:0.9},6));
+const legMat=aoMaterial({color:0x6e543a,roughness:0.9},6);
+for(const [lx,lz] of [[1.8,-5.9],[12.2,-5.9],[1.8,-0.1],[12.2,-0.1]])
+  box(.7,8.2,.7,lx,-10,lz,legMat);
+// tong + bola
+const barrel=new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,8,28),
+  aoMaterial({color:0x5b7fa6,roughness:0.75},7));
+barrel.position.set(12,-10,-4);barrel.castShadow=true;barrel.receiveShadow=true;scene.add(barrel);
+for(const ry of [-12.8,-10,-7.2]){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(2.62,.14,10,36),
+    new THREE.MeshStandardMaterial({color:0x33455e,roughness:0.6}));
+  ring.rotation.x=Math.PI/2;ring.position.set(12,ry,-4);scene.add(ring);}
+const ball=new THREE.Mesh(new THREE.SphereGeometry(2.2,36,24),
+  aoMaterial({color:0xe86a6a,roughness:0.55},8));
+ball.position.set(1,-11.8,6);ball.castShadow=true;ball.receiveShadow=true;scene.add(ball);
+// lampu gantung tetap menyala (bukti: gelapnya bukan dari lampu)
+const lampGrp=new THREE.Group();
+const cord=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,9,8),
+  new THREE.MeshBasicMaterial({color:0x222222}));
+cord.position.y=4.5;lampGrp.add(cord);
+const shade=new THREE.Mesh(new THREE.ConeGeometry(2.4,2.2,28,1,true),
+  new THREE.MeshStandardMaterial({color:0x2e4a3a,roughness:0.6,side:THREE.DoubleSide}));
+lampGrp.add(shade);
+const bulb=new THREE.Mesh(new THREE.SphereGeometry(.85,20,14),
+  new THREE.MeshBasicMaterial({color:0xffe9b0}));
+bulb.position.y=-.9;lampGrp.add(bulb);
+const glow=new THREE.Mesh(new THREE.SphereGeometry(2.1,20,14),
+  new THREE.MeshBasicMaterial({color:0xffd98a,transparent:true,opacity:0.16,depthWrite:false}));
+glow.position.y=-.9;lampGrp.add(glow);
+lampGrp.position.set(8,15,4);scene.add(lampGrp);
+
+scene.add(new THREE.HemisphereLight(0x9db4dc,0x3a3226,0.75));
+const sun=new THREE.DirectionalLight(0xffe2b0,2.4);
+sun.castShadow=true;sun.shadow.mapSize.set(HQ?2048:1024,HQ?2048:1024);
+Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:170});
+sun.shadow.bias=-0.0006;sun.position.set(20,26,34);sun.target.position.set(0,-6,0);
+scene.add(sun,sun.target);
+const lampLight=new THREE.PointLight(0xffd98a,260,90,1.8);
+lampLight.position.set(8,14,4);scene.add(lampLight);
+
+// 16 tetangga sampel: cincin titik di sekitar piksel sudut lantai
+const sampleGrp=new THREE.Group();
+const centerDot=new THREE.Mesh(new THREE.SphereGeometry(.42,16,12),
+  new THREE.MeshBasicMaterial({color:0xffffff}));
+sampleGrp.add(centerDot);
+const sampleDots=[];
+for(let i=0;i<16;i++){
+  const a=i/16*Math.PI*2, r=2.6+(i%3)*1.15;
+  const dot=new THREE.Mesh(new THREE.SphereGeometry(.3,14,10),
+    new THREE.MeshBasicMaterial({color:i%2?0x7dd87d:0xf5b64c}));
+  dot.position.set(Math.cos(a)*r,0.25+((i*37)%5)*0.22,Math.sin(a)*r*0.72);
+  sampleGrp.add(dot);sampleDots.push(dot);}
+sampleGrp.position.set(-1.5,-13.7,2.5);sampleGrp.visible=false;scene.add(sampleGrp);
+// pantulan cahaya global naif: orbs memantul ke mana-mana
+const orbs=[];
+const orbMat=new THREE.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:0.85});
+for(let i=0;i<42;i++){
+  const o=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),orbMat);
+  o.userData={px:-10+rnd()*26,py:-12+rnd()*24,pz:-4+rnd()*18,
+    vx:(rnd()-.5)*9,vy:(rnd()-.5)*7,vz:(rnd()-.5)*7,ph:rnd()*6.28};
+  o.visible=false;scene.add(o);orbs.push(o);}
+
+// Vekto billboard point + celebrate overlay outro (pola ep46)
+const manager=new THREE.LoadingManager();
+const loader=new THREE.TextureLoader(manager);
+const pointTex=loader.load('./sprites/vekto_point.png');pointTex.colorSpace=THREE.SRGBColorSpace;
+const vekto=new THREE.Mesh(new THREE.PlaneGeometry(9.5,9.5),
+  new THREE.MeshBasicMaterial({map:pointTex,transparent:true,alphaTest:0.08,side:THREE.DoubleSide}));
+vekto.position.set(-9.6,-10.2,13);scene.add(vekto);
+const vShadow=new THREE.Mesh(new THREE.CircleGeometry(2.6,20),
+  new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.4,depthWrite:false}));
+vShadow.rotation.x=-Math.PI/2;vShadow.position.set(-9.6,-13.95,13);scene.add(vShadow);
+
+const panelEl=document.getElementById('panel');
+const phaseEl=document.getElementById('phase');
+const outroEl=document.getElementById('vektoOutro');
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const smooth=v=>{v=clamp01(v);return v*v*(3-2*v);};
+const lerp=(a,b,t)=>a+(b-a)*t;
+let lastPhase=null,lastPanel='';
+
+// kekuatan SSAO mengikuti timing VO (whisper):
+// hook nyala penuh (hasil frame 1), naif tetap, ambient datar = mati,
+// kedua/celah menyala lagi, ketiga ramp, bukan-bayangan toggle bukti,
+// epilog+outro nyala.
+function aoAtTime(t){
+  if(t<18.5)return 1;
+  if(t<19.7)return lerp(1,0,smooth((t-18.5)/1.2));
+  if(t<23.52)return 0;
+  if(t<25.2)return lerp(0,1,smooth((t-23.52)/1.68));
+  if(t<36.7)return 1;
+  if(t<38.2)return lerp(1,0,smooth((t-36.7)/1.5));
+  if(t<42.5)return lerp(0,1,smooth((t-38.2)/4.3));
+  if(t<46.6)return 1;
+  if(t<47.6)return lerp(1,0,smooth((t-46.6)/1.0));
+  if(t<48.4)return 0;
+  if(t<49.4)return lerp(0,1,smooth((t-48.4)/1.0));
+  return 1;
+}
+
+window.renderFrame=function(t){
+  // fase VO: hook 0, naif 6.96, trik 15.82, ambient 18.5, kedua 23.52,
+  // celah 30.52, ketiga 36.7, bukan-bayangan 45.64, epilog 50.46, outro 54.2
+  const phase=t<6.96?'hook':t<15.82?'naif':t<18.5?'trik':t<23.52?'ambient'
+    :t<30.52?'kedua':t<36.7?'celah':t<45.64?'ketiga':t<50.46?'bukan'
+    :t<54.2?'epilog':'outro';
+  const ao=aoAtTime(t);uAO.value=ao;
+  const dark=Math.round(SAMP_DARK*ao);
+  const mode=ao>0.97?'SSAO NYALA':ao<0.03?'SSAO MATI':'SSAO ...';
+  const panel=
+   `<span class="c-on">${mode}</span> <span class="n c-on">16 tetangga</span><br>`+
+   `<span class="c-dark">PIKSEL DIGELAPKAN</span> <span class="n c-dark">${dark.toLocaleString('id-ID')}</span><br>`+
+   `<span class="c-samp">DARI SAMPEL</span> <span class="n c-samp">${SAMP_TOTAL.toLocaleString('id-ID')} titik</span>`;
+  if(panel!==lastPanel){panelEl.innerHTML=panel;lastPanel=panel;}
+  // orbs pantulan hanya fase naif
+  const showOrbs=phase==='naif';
+  for(const o of orbs){o.visible=showOrbs;if(!showOrbs)continue;
+    const u=o.userData,tt=t-6.96;
+    const bounce=(p,v,lo,hi)=>{const span=hi-lo;let q=(p+v*tt-lo)%(2*span);
+      if(q<0)q+=2*span;return lo+(q<span?q:2*span-q);};
+    o.position.set(bounce(u.px,u.vx,-11,17),bounce(u.py,u.vy,-12.5,14),
+      bounce(u.pz,u.vz,-4.5,16));
+    const s=1+Math.sin(t*6+u.ph)*0.35;o.scale.setScalar(s);}
+  // cincin 16 tetangga fase kedua+celah, berdenyut bergantian
+  sampleGrp.visible=(phase==='kedua'||phase==='celah');
+  if(sampleGrp.visible){
+    const s=smooth((t-23.52)/1.0);
+    sampleGrp.scale.setScalar(Math.max(0.001,s));
+    sampleDots.forEach((dot,i)=>{
+      const on=Math.floor(t*8)%16===i;
+      dot.scale.setScalar(on?1.9:1.0);});
+    centerDot.scale.setScalar(1+Math.sin(t*5)*0.25);}
+  lampGrp.rotation.z=Math.sin(t*0.9)*0.045;
+  const phaseTxt=phase==='hook'?'sudut gelap, lampu tetap menyala'
+    :phase==='naif'?(t<12.6?'pantulan global tiap piksel, tiap frame':'mustahil dihitung sungguhan')
+    :phase==='trik'?'SSAO: tebakan dari layar saja'
+    :phase==='ambient'?'ambient sama rata: datar seperti karton'
+    :phase==='kedua'?'periksa kedalaman 16 tetangga di layar'
+    :phase==='celah'?'banyak tetangga menutup: piksel di celah'
+    :phase==='ketiga'?(t<42.2?'piksel tersembunyi digelapkan sebanding':'sudut, kolong meja, kontak benda')
+    :phase==='bukan'?'bukan bayangan lampu, gelap kontak'
+    :phase==='epilog'?'sudutnya gelap, lampunya tidak berubah':'';
+  if(phaseTxt!==lastPhase){phaseEl.textContent=phaseTxt;lastPhase=phaseTxt;}
+  vekto.position.y=-10.2+Math.abs(Math.sin(t*2.4))*0.45;
+  vekto.lookAt(camera.position.x,vekto.position.y,camera.position.z);
+  outroEl.style.display=phase==='outro'?'block':'none';
+  if(phase==='outro')outroEl.style.transform=`translateY(${(-Math.abs(Math.sin(t*5))*26).toFixed(1)}px)`;
+  // kamera: depan-kanan melihat sudut, dorong dekat saat cincin sampel,
+  // kembali lebar epilog. Bebas oklusi: ruangan terbuka, Vekto rendah
+  // kiri-depan, termasuk frame akhir.
+  let cx,cy,cz,lx=0,ly=-3;
+  if(t<23.52){const p=smooth(t/23.52);cx=lerp(17,13,p);cy=lerp(5,3,p);cz=lerp(52,50,p);}
+  else if(t<30.52){const p=smooth((t-23.52)/7);cx=lerp(13,7,p);cy=lerp(3,-1,p);cz=lerp(50,40,p);lx=lerp(0,-2,p);ly=lerp(-3,-8,p);}
+  else if(t<36.7){cx=7;cy=-1;cz=40;lx=-2;ly=-8;}
+  else if(t<45.64){const p=smooth((t-36.7)/8.94);cx=lerp(7,15,p);cy=lerp(-1,4,p);cz=lerp(40,51,p);lx=lerp(-2,0,p);ly=lerp(-8,-3,p);}
+  else{const p=smooth((t-45.64)/(DUR-45.64));cx=lerp(15,12,p);cy=lerp(4,3,p);cz=lerp(51,50,p);}
+  camera.position.set(cx,cy,cz);
+  camera.lookAt(lx,ly,0);
+  renderer.render(scene,camera);
+};
+manager.onLoad=()=>{window.__ready=true;};
+setTimeout(()=>{window.__ready=true;},4000);
+}catch(e){window.__err=String(e&&e.stack||e);}
+</script></body></html>
