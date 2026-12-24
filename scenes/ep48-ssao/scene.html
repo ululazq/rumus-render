@@ -171,7 +171,7 @@ bulb.position.y=-.9;lampGrp.add(bulb);
 const glow=new THREE.Mesh(new THREE.SphereGeometry(2.1,20,14),
   new THREE.MeshBasicMaterial({color:0xffd98a,transparent:true,opacity:0.16,depthWrite:false}));
 glow.position.y=-.9;lampGrp.add(glow);
-lampGrp.position.set(13.5,12.5,1);scene.add(lampGrp);
+lampGrp.position.set(10.5,10.5,0);scene.add(lampGrp);
 
 scene.add(new THREE.HemisphereLight(0x9db4dc,0x3a3226,0.75));
 const sun=new THREE.DirectionalLight(0xffe2b0,2.4);
@@ -180,7 +180,7 @@ Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:
 sun.shadow.bias=-0.0006;sun.position.set(20,26,34);sun.target.position.set(0,-6,0);
 scene.add(sun,sun.target);
 const lampLight=new THREE.PointLight(0xffd98a,260,90,1.8);
-lampLight.position.set(13.5,11.5,1);scene.add(lampLight);
+lampLight.position.set(10.5,9.5,0);scene.add(lampLight);
 
 // 16 tetangga sampel: cincin titik di sekitar piksel sudut lantai
 const sampleGrp=new THREE.Group();
@@ -210,10 +210,10 @@ const loader=new THREE.TextureLoader(manager);
 const pointTex=loader.load('./sprites/vekto_point.png');pointTex.colorSpace=THREE.SRGBColorSpace;
 const vekto=new THREE.Mesh(new THREE.PlaneGeometry(9.5,9.5),
   new THREE.MeshBasicMaterial({map:pointTex,transparent:true,alphaTest:0.08,side:THREE.DoubleSide}));
-vekto.position.set(-6.2,-10.2,11);scene.add(vekto);
+vekto.position.set(-5.4,-10.2,11);scene.add(vekto);
 const vShadow=new THREE.Mesh(new THREE.CircleGeometry(2.6,20),
   new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.4,depthWrite:false}));
-vShadow.rotation.x=-Math.PI/2;vShadow.position.set(-6.2,-13.95,11);scene.add(vShadow);
+vShadow.rotation.x=-Math.PI/2;vShadow.position.set(-5.4,-13.95,11);scene.add(vShadow);
 
 const panelEl=document.getElementById('panel');
 const phaseEl=document.getElementById('phase');
