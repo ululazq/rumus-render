@@ -23,7 +23,7 @@
   font-family:'Noto Sans',sans-serif}
  #cube .grid{display:grid;grid-template-columns:repeat(3,116px);gap:10px}
  #cube .tile{height:116px;border-radius:16px;border:4px solid rgba(255,255,255,.8);
-  color:#fff;font-size:27px;font-weight:800;display:flex;align-items:flex-end;justify-content:center;
+  color:#fff;font-size:22px;font-weight:800;display:flex;align-items:flex-end;justify-content:center;
   padding-bottom:8px;box-sizing:border-box;text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.7)}
  #cube .cap{margin-top:12px;text-align:center;color:#fff;font-size:34px;font-weight:800;
   text-shadow:0 3px 0 #000,0 0 18px rgba(0,0,0,.7)}
@@ -125,7 +125,7 @@ function windowPane(x,y,color){
   p.position.set(x,y,-9.44);scene.add(p);
   const frame=new THREE.Mesh(new THREE.BoxGeometry(5.9,7.5,0.18),
     new THREE.MeshStandardMaterial({color:0x2c2118,roughness:0.8}));
-  frame.position.set(x,y,-9.52);scene.add(frame);
+  frame.position.set(x,y,-9.62);scene.add(frame);
   const barV=new THREE.Mesh(new THREE.BoxGeometry(0.28,7,0.1),
     new THREE.MeshStandardMaterial({color:0x2c2118,roughness:0.8}));
   barV.position.set(x,y,-9.4);scene.add(barV);
@@ -220,12 +220,12 @@ function reflectiveMaterial(isFloor){
       }`
   });
 }
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(44,34),reflectiveMaterial(true));
-floor.rotation.x=-Math.PI/2;floor.position.set(0,-8,5);scene.add(floor);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(56,44),reflectiveMaterial(true));
+floor.rotation.x=-Math.PI/2;floor.position.set(0,-8,8);scene.add(floor);
 // alas lantai menerima bayangan di bawah shader (bayangan bola bergerak)
-const shadowCatcher=new THREE.Mesh(new THREE.PlaneGeometry(44,34),
+const shadowCatcher=new THREE.Mesh(new THREE.PlaneGeometry(56,44),
   new THREE.ShadowMaterial({opacity:0.35}));
-shadowCatcher.rotation.x=-Math.PI/2;shadowCatcher.position.set(0,-7.97,5);
+shadowCatcher.rotation.x=-Math.PI/2;shadowCatcher.position.set(0,-7.97,8);
 shadowCatcher.receiveShadow=true;scene.add(shadowCatcher);
 // bola krom di batas ruangan: pantulannya ikut bergeser bobot probe
 const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(1.7,2.1,3.4,24),
@@ -245,10 +245,10 @@ ballRing.rotation.x=-Math.PI/2;scene.add(ballRing);
 // penanda probe: bola bercahaya + cincin lantai, membesar sesuai bobot
 function probeMarker(pos,color){
   const g=new THREE.Group();
-  const core=new THREE.Mesh(new THREE.SphereGeometry(0.85,24,18),
+  const core=new THREE.Mesh(new THREE.SphereGeometry(1.05,24,18),
     new THREE.MeshBasicMaterial({color}));
   core.position.copy(pos);g.add(core);
-  const halo=new THREE.Mesh(new THREE.SphereGeometry(1.7,24,18),
+  const halo=new THREE.Mesh(new THREE.SphereGeometry(2.1,24,18),
     new THREE.MeshBasicMaterial({color,transparent:true,opacity:0.18,depthWrite:false}));
   halo.position.copy(pos);g.add(halo);
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,10,10),
@@ -267,8 +267,8 @@ const markerB=probeMarker(PROBE_B,0x6fc3ff);
 const naiveGrp=new THREE.Group();naiveGrp.visible=false;scene.add(naiveGrp);
 const naiveBalls=[];
 for(let i=0;i<18;i++){
-  const b=new THREE.Mesh(new THREE.SphereGeometry(0.95,28,20),reflectiveMaterial(false));
-  b.position.set(-17+(i%6)*6.8,-4.6+Math.floor(i/6)*3.4,3.5);
+  const b=new THREE.Mesh(new THREE.SphereGeometry(1.25,28,20),reflectiveMaterial(false));
+  b.position.set(-17+(i%6)*6.8,-3.8+Math.floor(i/6)*3.6,3.5);
   naiveGrp.add(b);naiveBalls.push(b);
 }
 
