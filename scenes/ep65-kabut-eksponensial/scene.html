@@ -114,7 +114,7 @@ function place(file,x,z,ry,s,parent){
   },undefined,e=>{window.__err='load '+file+' '+e;});
 }
 // dekat: warung kiri + becak kanan (penanda 10 m)
-place('warung_lod1.glb',-5.7,5,0.85,1.35);
+place('warung_lod1.glb',-5.5,2,0.95,1.25);
 place('becak_lod1.glb',2.7,2.5,-0.35,1.15);
 // tengah: gerobak bakso kiri, angkot kanan (penanda 40 m), becak kedua
 place('bakso_cart_lod1.glb',-4.9,-10,0.45,1.2);
@@ -132,7 +132,7 @@ place('monas_lod1.glb',8.5,-88,0,0.38);
 const vektoTex=new THREE.TextureLoader().load('./sprites/vekto_point.png');
 vektoTex.colorSpace=THREE.SRGBColorSpace;
 const vekto=new THREE.Sprite(new THREE.SpriteMaterial({map:vektoTex,transparent:true}));
-vekto.scale.set(3.4,3.4,1);vekto.position.set(-3.1,1.8,9.5);scene.add(vekto);
+vekto.scale.set(2.3,2.3,1);vekto.position.set(-1.25,1.35,8);scene.add(vekto);
 
 const panel=document.getElementById('panel');
 const phaseEl=document.getElementById('phase');
@@ -175,7 +175,7 @@ window.renderFrame=function(t){
   const camZ=lerp(14,6.5,dolly), camY=lerp(3.4,4.4,ramp(t,48.88,57.6));
   camera.position.set(Math.sin(t*0.11)*0.7,camY,camZ);
   camera.lookAt(0.6,3.6,-40);
-  vekto.position.y=1.8+Math.sin(t*2.2)*0.07;
+  vekto.position.y=1.35+Math.sin(t*2.2)*0.07;
   vekto.visible=t<54.22;
   outroEl.style.display=t>=54.22?'block':'none';
   phaseEl.textContent=phaseText(t);
