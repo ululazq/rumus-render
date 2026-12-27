@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+ html,body{margin:0;padding:0;background:#b9cbd9;overflow:hidden}
+ #wrap{position:relative;width:1080px;height:1920px}
+ canvas{display:block}
+ .ov{position:absolute;left:0;width:1080px;text-align:center;font-family:'Noto Sans',sans-serif;color:#fff;pointer-events:none}
+ #badge{top:64px;font-size:34px;font-weight:800;letter-spacing:4px;color:#0e1420}
+ #badge span{background:#7dd87d;border-radius:999px;padding:12px 34px}
+ #title{top:150px;font-size:76px;font-weight:800;line-height:1.15;text-shadow:0 4px 0 rgba(10,20,35,.85),0 0 28px rgba(10,20,35,.55);padding:0 60px;box-sizing:border-box}
+ #title .hl{color:#b6ffb6}
+ #counter{top:340px}
+ #counter .panel{display:inline-block;background:rgba(10,16,28,.86);border:3px solid rgba(125,216,125,.55);
+  border-radius:28px;padding:20px 44px;font-size:42px;font-weight:800;line-height:1.5;text-align:left;
+  box-shadow:0 10px 40px rgba(0,0,0,.45)}
+ #counter .n{display:inline-block;min-width:170px;text-align:right;font-variant-numeric:tabular-nums}
+ .c-a{color:#ffd98a}.c-b{color:#9fd8ff}.c-c{color:#ffb3a0}.c-m{color:#cfe0f5}
+ #phase{bottom:470px;font-size:50px;text-align:left;font-weight:800;line-height:1.25;
+  text-shadow:0 3px 0 rgba(10,20,35,.9),0 0 20px rgba(10,20,35,.6);padding:0 60px 0 340px;box-sizing:border-box}
+ #brand{bottom:110px;font-size:38px;font-weight:700;color:#fff;text-shadow:0 2px 0 rgba(10,20,35,.9)}
+ #vektoOutro{position:absolute;right:36px;bottom:300px;width:330px;pointer-events:none;
+  filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))}
+</style></head>
+<body><div id="wrap">
+ <div class="ov" id="badge"><span>EXPONENTIAL FOG</span></div>
+ <div class="ov" id="title">kabut = <span class="hl">rumus jarak</span></div>
+ <div class="ov" id="counter"><div class="panel" id="panel"></div></div>
+ <div class="ov" id="phase"></div>
+ <img id="vektoOutro" src="./sprites/vekto_celebrate.png" style="display:none">
+ <div class="ov" id="brand">Rumus di Balik Game</div>
+</div>
+<script type="importmap">{"imports":{"three":"../_lib/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from '../_lib/GLTFLoader.js';
+try{
+const W=1080,H=1920,DUR=57.6;
+const HQ=new URLSearchParams(location.search).get('hq')==='1';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(HQ?2:1);renderer.setSize(W,H);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+document.getElementById('wrap').prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const FOGCOL=new THREE.Color(0xb9cbd9);
+scene.background=FOGCOL.clone();
+scene.fog=new THREE.FogExp2(FOGCOL,0.016);
+const camera=new THREE.PerspectiveCamera(55,W/H,0.5,500);
+
+// Model episode (dihitung beneran): jalanan Indonesia (aset asia-3d-assets
+// CC BY 4.0: warung, becak, angkot, gerobak bakso, Monas). Kabut three.js
+// FogExp2: faktor kabut = 1-exp(-(density*jarak)^2), dihitung panel dari
+// jarak kamera ke tiap penanda tiap frame. Fase naif: kabut mati (ujung
+// peta terpotong). Pertama: kabut linear. Kedua+: eksponensial.
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const smooth=v=>{v=clamp01(v);return v*v*(3-2*v);};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ramp=(t,a,b)=>smooth((t-a)/(b-a));
+
+scene.add(new THREE.HemisphereLight(0xdfeaf5,0x5a6a55,1.15));
+const sun=new THREE.DirectionalLight(0xfff2d8,2.4);
+sun.position.set(30,55,25);sun.castShadow=true;
+sun.shadow.mapSize.set(HQ?2048:1024,HQ?2048:1024);
+sun.shadow.camera.left=-45;sun.shadow.camera.right=45;
+sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;
+sun.shadow.camera.far=160;scene.add(sun);
+
+// jalan + trotoar + marka
+function box(w,h,d,x,y,z,mat,parent){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);m.receiveShadow=true;m.castShadow=true;(parent||scene).add(m);return m;}
+const asphalt=new THREE.MeshStandardMaterial({color:0x3c4148,roughness:.96});
+box(9,0.1,190,0,-0.05,-70,asphalt);
+const walk=new THREE.MeshStandardMaterial({color:0x9aa0a4,roughness:.95});
+box(3.4,0.22,190,-6.2,0.0,-70,walk);box(3.4,0.22,190,6.2,0.0,-70,walk);
+const grass=new THREE.MeshStandardMaterial({color:0x6f9a5e,roughness:1});
+box(90,0.08,200,0,-0.14,-75,grass);
+const dashMat=new THREE.MeshBasicMaterial({color:0xf5e9b8});
+for(let z=10;z>-150;z-=6) box(0.28,0.03,2.6,0,0.03,z,dashMat);
+// bangunan latar sederhana dua sisi + pohon (pengisi jalan, ikut berkabut)
+let seed=65;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const bcols=[0xd8b48a,0xb8c8d8,0xe0a08a,0xa8c8a0,0xd8d0b8,0xc8a8c0];
+const farGroup=new THREE.Group();scene.add(farGroup);
+for(let i=0;i<16;i++){
+  for(const side of[-1,1]){
+    const z=2-i*9-rnd()*4, h=5+rnd()*7, w=6+rnd()*3;
+    const b=box(w,h,7,side*(11.5+rnd()*2),h/2-0.1,z,
+      new THREE.MeshStandardMaterial({color:bcols[(i+(side>0?3:0))%6],roughness:.92}),
+      z<-55?farGroup:scene);
+    box(w+0.5,0.35,7.5,b.position.x,h+0.05,z,
+      new THREE.MeshStandardMaterial({color:0x8a5a44,roughness:.95}),z<-55?farGroup:scene);
+  }
+  if(i%2===0)for(const side of[-1,1]){
+    const z=-4-i*9, x=side*8.6;
+    const trunk=box(0.32,2.6,0.32,x,1.3,z,new THREE.MeshStandardMaterial({color:0x6a4a32,roughness:1}),z<-55?farGroup:scene);
+    const crown=new THREE.Mesh(new THREE.SphereGeometry(1.9,18,14),
+      new THREE.MeshStandardMaterial({color:0x4e8a4a,roughness:1}));
+    crown.position.set(x,4.1,z);crown.castShadow=true;(z<-55?farGroup:scene).add(crown);
+  }
+}
+// garis potong ujung peta (fase naif saja)
+const cutLine=box(26,0.5,0.5,0,7,-88,new THREE.MeshBasicMaterial({color:0xff4444}));
+cutLine.visible=false;
+
+// aset asia-3d-assets (LOD1, skala nyata meter, origin tanah tengah, muka +Z)
+const anchors={becak:new THREE.Vector3(3.1,1,4),angkot:new THREE.Vector3(3.3,1,-26),
+  monas:new THREE.Vector3(7,20,-96)};
+const loader=new GLTFLoader();let loaded=0;
+function place(file,x,z,ry,s,parent){
+  loader.load('./assets/'+file,g=>{
+    const o=g.scene;o.position.set(x,0,z);o.rotation.y=ry;if(s)o.scale.setScalar(s);
+    o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;}});
+    (parent||scene).add(o);loaded++;
+  },undefined,e=>{window.__err='load '+file+' '+e;});
+}
+// dekat: warung kiri + becak kanan (penanda 10 m)
+place('warung_lod1.glb',-6.4,1,0.5,1.15);
+place('becak_lod1.glb',3.1,4,-0.35,1.25);
+// tengah: gerobak bakso kiri, angkot kanan (penanda 40 m), becak kedua
+place('bakso_cart_lod1.glb',-4.9,-10,0.45,1.2);
+place('angkot_lod1.glb',3.3,-26,0.06,1.15);
+place('becak_lod1.glb',-3.4,-20,0.5,1.1);
+// jauh: warung + angkot kedua + gerobak (grup jauh, disembunyikan fase ketiga)
+place('warung_lod1.glb',7.2,-44,-0.5,1.2,farGroup);
+place('angkot_lod1.glb',-3.5,-52,-0.05,1.15,farGroup);
+place('bakso_cart_lod1.glb',5.2,-62,-0.4,1.2,farGroup);
+place('warung_lod1.glb',-7.4,-70,0.5,1.25,farGroup);
+// Monas di ujung jalan (132 m asli, diskala 0,5), penanda 100 m
+place('monas_lod1.glb',7,-96,0,0.5);
+
+// Vekto point billboard kiri-depan
+const vektoTex=new THREE.TextureLoader().load('./sprites/vekto_point.png');
+vektoTex.colorSpace=THREE.SRGBColorSpace;
+const vekto=new THREE.Sprite(new THREE.SpriteMaterial({map:vektoTex,transparent:true}));
+vekto.scale.set(2.6,2.6,1);vekto.position.set(-3.4,1.55,8.5);scene.add(vekto);
+
+const panel=document.getElementById('panel');
+const phaseEl=document.getElementById('phase');
+const outroEl=document.getElementById('vektoOutro');
+// mode kabut menurut fase VO (timing whisper)
+function fogState(t){
+  if(t<6.88)return{mode:'exp',density:0.016,label:'KABUT EKSPONENSIAL'};
+  if(t<15.78)return{mode:'off',density:0,label:'TANPA KABUT'};
+  if(t<24.44)return{mode:'linear',density:0,label:'KABUT LINEAR'};
+  if(t<32.18)return{mode:'exp',density:lerp(0.007,0.017,ramp(t,24.44,31.64)),label:'KABUT EKSPONENSIAL'};
+  if(t<48.88)return{mode:'exp',density:0.016,label:'KABUT EKSPONENSIAL'};
+  return{mode:'exp',density:lerp(0.016,0.0115,ramp(t,48.88,54)),label:'KABUT EKSPONENSIAL'};
+}
+function fogFactor(state,dist){
+  if(state.mode==='off')return 0;
+  if(state.mode==='linear')return clamp01((dist-12)/(78-12));
+  const x=state.density*dist;return 1-Math.exp(-x*x);
+}
+function phaseText(t){
+  if(t<6.88)return'warung jernih, Monas tenggelam';
+  if(t<15.78)return'tanpa kabut: ujung peta terpotong';
+  if(t<19.54)return'triknya: kabut eksponensial';
+  if(t<24.44)return'1. dicampur menurut jarak kamera';
+  if(t<32.18)return'2. pelan di dekat, cepat menelan jauh';
+  if(t<39.84)return'3. menyembunyikan batas gambar';
+  if(t<48.88)return'becak utuh, angkot separuh, Monas siluet';
+  if(t<54.22)return'bukan cuaca, matematika jarak';
+  return'';
+}
+window.renderFrame=function(t){
+  const st=fogState(t);
+  if(st.mode==='off')scene.fog=null;
+  else if(st.mode==='linear'){scene.fog=new THREE.Fog(FOGCOL,12,78);}
+  else scene.fog=new THREE.FogExp2(FOGCOL,st.density);
+  cutLine.visible=st.mode==='off';
+  // fase ketiga: objek jauh berhenti digambar, kabut menyembunyikannya
+  farGroup.visible=!(t>=32.18&&t<39.84);
+  // kamera: diam di hook, maju pelan saat demo, naik sedikit di outro
+  const dolly=ramp(t,39.84,53.72);
+  const camZ=lerp(14,6.5,dolly), camY=lerp(3.4,4.4,ramp(t,48.88,57.6));
+  camera.position.set(Math.sin(t*0.11)*0.7,camY,camZ);
+  camera.lookAt(0.6,3.6,-40);
+  vekto.position.y=1.55+Math.sin(t*2.2)*0.07;
+  vekto.visible=t<54.22;
+  outroEl.style.display=t>=54.22?'block':'none';
+  phaseEl.textContent=phaseText(t);
+  const rows=[['becak',anchors.becak,'c-a'],['angkot',anchors.angkot,'c-b'],['Monas',anchors.monas,'c-c']]
+    .map(([name,p,cls])=>{
+      const d=camera.position.distanceTo(p);
+      const pct=Math.round(fogFactor(st,d)*100);
+      return `<span class="${cls}">${name}</span> ${Math.round(d)} m<span class="n">${pct}% kabut</span>`;
+    }).join('<br>');
+  panel.innerHTML=`<span class="c-m">${st.label}</span><br>`+rows;
+  renderer.render(scene,camera);
+};
+const manager=THREE.DefaultLoadingManager;
+manager.onLoad=()=>{window.__ready=true;};
+setTimeout(()=>{if(!window.__err)window.__ready=true;},9000);
+}catch(e){window.__err=String(e&&e.stack||e);}
+</script></body></html>
