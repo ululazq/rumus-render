@@ -103,8 +103,8 @@ const cutLine=box(26,0.5,0.5,0,7,-88,new THREE.MeshBasicMaterial({color:0xff4444
 cutLine.visible=false;
 
 // aset asia-3d-assets (LOD1, skala nyata meter, origin tanah tengah, muka +Z)
-const anchors={becak:new THREE.Vector3(3.1,1,4),angkot:new THREE.Vector3(3.3,1,-26),
-  monas:new THREE.Vector3(7,20,-96)};
+const anchors={becak:new THREE.Vector3(2.7,1,2.5),angkot:new THREE.Vector3(2.9,1,-34),
+  monas:new THREE.Vector3(8.5,16,-88)};
 const loader=new GLTFLoader();let loaded=0;
 function place(file,x,z,ry,s,parent){
   loader.load('./assets/'+file,g=>{
@@ -114,11 +114,11 @@ function place(file,x,z,ry,s,parent){
   },undefined,e=>{window.__err='load '+file+' '+e;});
 }
 // dekat: warung kiri + becak kanan (penanda 10 m)
-place('warung_lod1.glb',-6.4,1,0.5,1.15);
-place('becak_lod1.glb',3.1,4,-0.35,1.25);
+place('warung_lod1.glb',-5.7,5,0.85,1.35);
+place('becak_lod1.glb',2.7,2.5,-0.35,1.15);
 // tengah: gerobak bakso kiri, angkot kanan (penanda 40 m), becak kedua
 place('bakso_cart_lod1.glb',-4.9,-10,0.45,1.2);
-place('angkot_lod1.glb',3.3,-26,0.06,1.15);
+place('angkot_lod1.glb',2.9,-34,0.06,1.25);
 place('becak_lod1.glb',-3.4,-20,0.5,1.1);
 // jauh: warung + angkot kedua + gerobak (grup jauh, disembunyikan fase ketiga)
 place('warung_lod1.glb',7.2,-44,-0.5,1.2,farGroup);
@@ -126,20 +126,20 @@ place('angkot_lod1.glb',-3.5,-52,-0.05,1.15,farGroup);
 place('bakso_cart_lod1.glb',5.2,-62,-0.4,1.2,farGroup);
 place('warung_lod1.glb',-7.4,-70,0.5,1.25,farGroup);
 // Monas di ujung jalan (132 m asli, diskala 0,5), penanda 100 m
-place('monas_lod1.glb',7,-96,0,0.5);
+place('monas_lod1.glb',8.5,-88,0,0.38);
 
 // Vekto point billboard kiri-depan
 const vektoTex=new THREE.TextureLoader().load('./sprites/vekto_point.png');
 vektoTex.colorSpace=THREE.SRGBColorSpace;
 const vekto=new THREE.Sprite(new THREE.SpriteMaterial({map:vektoTex,transparent:true}));
-vekto.scale.set(2.6,2.6,1);vekto.position.set(-3.4,1.55,8.5);scene.add(vekto);
+vekto.scale.set(3.4,3.4,1);vekto.position.set(-3.1,1.8,9.5);scene.add(vekto);
 
 const panel=document.getElementById('panel');
 const phaseEl=document.getElementById('phase');
 const outroEl=document.getElementById('vektoOutro');
 // mode kabut menurut fase VO (timing whisper)
 function fogState(t){
-  if(t<6.88)return{mode:'exp',density:0.016,label:'KABUT EKSPONENSIAL'};
+  if(t<6.88)return{mode:'exp',density:0.0145,label:'KABUT EKSPONENSIAL'};
   if(t<15.78)return{mode:'off',density:0,label:'TANPA KABUT'};
   if(t<24.44)return{mode:'linear',density:0,label:'KABUT LINEAR'};
   if(t<32.18)return{mode:'exp',density:lerp(0.007,0.017,ramp(t,24.44,31.64)),label:'KABUT EKSPONENSIAL'};
@@ -175,7 +175,7 @@ window.renderFrame=function(t){
   const camZ=lerp(14,6.5,dolly), camY=lerp(3.4,4.4,ramp(t,48.88,57.6));
   camera.position.set(Math.sin(t*0.11)*0.7,camY,camZ);
   camera.lookAt(0.6,3.6,-40);
-  vekto.position.y=1.55+Math.sin(t*2.2)*0.07;
+  vekto.position.y=1.8+Math.sin(t*2.2)*0.07;
   vekto.visible=t<54.22;
   outroEl.style.display=t>=54.22?'block':'none';
   phaseEl.textContent=phaseText(t);
