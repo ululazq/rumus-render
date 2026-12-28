@@ -152,7 +152,7 @@ for(const m of marks){
 const vektoTex=new THREE.TextureLoader().load('./sprites/vekto_point.png');
 vektoTex.colorSpace=THREE.SRGBColorSpace;
 const vekto=new THREE.Sprite(new THREE.SpriteMaterial({map:vektoTex,transparent:true}));
-vekto.scale.set(2.6,2.6,1);vekto.position.set(-3.4,1.25,1.5);scene.add(vekto);
+vekto.scale.set(2.6,2.6,1);vekto.position.set(-2.0,1.25,1.5);scene.add(vekto);
 
 // tangga mipmap (HTML) buat fase pertama
 const ladder=document.getElementById('ladder');
@@ -221,7 +221,7 @@ window.renderFrame=function(t){
     const f=footprint(m.d);
     const lvl=mode==='off'?'0 (penuh)':f.level.toFixed(1);
     const tex=Math.round(f.total).toLocaleString('id-ID');
-    return `<span class="${m.cls}">${m.name}</span> ${m.d} m<span class="n">mip ${lvl} - ${tex} texel/piksel</span>`;
+    return `<span class="${m.cls}">${m.name}</span> ${m.d}m - <span class="n">mip ${lvl} - ${tex} texel/piksel</span>`;
   }).join('<br>');
   panel.innerHTML=`<span class="c-m">${MODE_LABEL[mode]}</span><br>`+rows;
   renderer.render(scene,camera);
