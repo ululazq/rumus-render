@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+ html,body{margin:0;padding:0;background:#0e1420;overflow:hidden}
+ #wrap{position:relative;width:1080px;height:1920px}
+ canvas{display:block}
+ .ov{position:absolute;left:0;width:1080px;text-align:center;font-family:'Noto Sans',sans-serif;color:#fff;pointer-events:none}
+ #badge{top:64px;font-size:34px;font-weight:800;letter-spacing:4px;color:#0e1420}
+ #badge span{background:#7dd87d;border-radius:999px;padding:12px 34px}
+ #title{top:150px;font-size:76px;font-weight:800;line-height:1.15;text-shadow:0 4px 0 rgba(10,20,35,.85),0 0 28px rgba(10,20,35,.55);padding:0 60px;box-sizing:border-box}
+ #title .hl{color:#b6ffb6}
+ #counter{top:340px}
+ #counter .panel{display:inline-block;background:rgba(10,16,28,.86);border:3px solid rgba(125,216,125,.55);
+  border-radius:28px;padding:20px 44px;font-size:42px;font-weight:800;line-height:1.5;text-align:left;
+  box-shadow:0 10px 40px rgba(0,0,0,.45)}
+ #counter .n{display:inline-block;min-width:330px;text-align:right;font-variant-numeric:tabular-nums}
+ .c-a{color:#ffd98a}.c-b{color:#9fd8ff}.c-c{color:#ffb3a0}.c-m{color:#cfe0f5}
+ #ladder{position:absolute;left:56px;top:760px;width:430px;background:rgba(10,16,28,.88);
+  border:3px solid rgba(125,216,125,.55);border-radius:28px;padding:24px 30px;box-sizing:border-box;
+  font-family:'Noto Sans',sans-serif;color:#fff;pointer-events:none;display:none}
+ #ladder .h{font-size:36px;font-weight:800;color:#b6ffb6;margin-bottom:14px}
+ #ladder .row{display:flex;align-items:center;gap:16px;margin:9px 0;font-size:32px;font-weight:700}
+ #ladder .bar{height:30px;border-radius:8px;background:linear-gradient(90deg,#f5b64c,#7dd87d)}
+ #phase{bottom:470px;font-size:50px;text-align:left;font-weight:800;line-height:1.25;
+  text-shadow:0 3px 0 rgba(10,20,35,.9),0 0 20px rgba(10,20,35,.6);padding:0 60px 0 450px;box-sizing:border-box}
+ #brand{bottom:64px;font-size:38px;font-weight:700;color:#fff;text-shadow:0 2px 0 rgba(10,20,35,.9)}
+ #vektoOutro{position:absolute;right:36px;bottom:300px;width:330px;pointer-events:none;
+  filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))}
+</style></head>
+<body><div id="wrap">
+ <div class="ov" id="badge"><span>MIPMAP + ANISOTROPIC</span></div>
+ <div class="ov" id="title">lantai jauh <span class="hl">sengaja blur</span></div>
+ <div class="ov" id="counter"><div class="panel" id="panel"></div></div>
+ <div id="ladder"></div>
+ <div class="ov" id="phase"></div>
+ <img id="vektoOutro" src="./sprites/vekto_celebrate.png" style="display:none">
+ <div class="ov" id="brand">Rumus di Balik Game</div>
+</div>
+<script type="importmap">{"imports":{"three":"../_lib/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+try{
+const W=1080,H=1920,DUR=55.6;
+const HQ=new URLSearchParams(location.search).get('hq')==='1';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(HQ?2:1);renderer.setSize(W,H);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+document.getElementById('wrap').prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0e1420);
+scene.fog=new THREE.Fog(0x0e1420,90,240);
+const camera=new THREE.PerspectiveCamera(55,W/H,0.3,500);
+
+// Model episode (dihitung beneran): lantai papan 18x200 m, tekstur canvas
+// 2048x2048 diulang 3x30 (satu ubin 6 x 6,67 m, texel ~3 mm). Mipmap =
+// tangga 2048..1 (12 tingkat). Panel: jejak satu piksel di lantai pada
+// jarak d dari kamera setinggi h: kedalaman jejak ~ d^2 * dTheta / h,
+// lebar jejak ~ d * dThetaH; dibagi ukuran texel = texel per piksel;
+// tingkat mipmap = log2(texel kedalaman), dibatasi 0..11. Rasio
+// kedalaman/lebar = kebutuhan anisotropic (dibatasi 16 sampel).
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const smooth=v=>{v=clamp01(v);return v*v*(3-2*v);};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ramp=(t,a,b)=>smooth((t-a)/(b-a));
+const CAMH=3.4, TEXEL=6/2048;
+const DTHETA=(55*Math.PI/180)/1920;
+const DTHETAH=(2*Math.atan(Math.tan(55*Math.PI/360)*(1080/1920)))/1080;
+function footprint(d){
+  const depthTex=(d*d*DTHETA/CAMH)/TEXEL;
+  const widthTex=(d*DTHETAH)/TEXEL;
+  return{depthTex,widthTex,level:Math.max(0,Math.min(11,Math.log2(Math.max(1,depthTex)))),
+    ratio:Math.max(1,depthTex/Math.max(1,widthTex)),total:depthTex*widthTex};
+}
+
+scene.add(new THREE.HemisphereLight(0xdfeaf5,0x33402e,1.2));
+const sun=new THREE.DirectionalLight(0xfff2d8,2.2);
+sun.position.set(25,50,20);sun.castShadow=true;
+sun.shadow.mapSize.set(HQ?2048:1024,HQ?2048:1024);
+sun.shadow.camera.left=-40;sun.shadow.camera.right=40;
+sun.shadow.camera.top=40;sun.shadow.camera.bottom=-40;
+sun.shadow.camera.far=160;scene.add(sun);
+
+// tekstur papan prosedural 2048: garis memanjang (arah v = panjang lantai),
+// garis melintang, kotak kecil + titik frekuensi tinggi biar shimmer/blur
+// kelihatan. Garis memanjang = yang diselamatkan anisotropic.
+function makeTexture(){
+  const c=document.createElement('canvas');c.width=c.height=2048;
+  const g=c.getContext('2d');
+  const planks=['#b5763a','#a5682f','#c08347','#9c5f2c','#b5763a','#a86c34','#bd7d40','#a5682f'];
+  const pw=2048/8;
+  for(let i=0;i<8;i++){g.fillStyle=planks[i];g.fillRect(i*pw,0,pw,2048);}
+  // serat kayu garis tipis memanjang
+  let seed=61;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+  for(let i=0;i<900;i++){
+    const x=rnd()*2048,y=rnd()*2048,len=120+rnd()*500;
+    g.strokeStyle=rnd()>0.5?'rgba(70,40,15,0.35)':'rgba(255,220,170,0.28)';
+    g.lineWidth=2+rnd()*3;g.beginPath();g.moveTo(x,y);g.lineTo(x+(rnd()-0.5)*14,y+len);g.stroke();
+  }
+  // garis pemisah papan memanjang: putih + gelap berpasangan (kontras tinggi)
+  for(let i=0;i<=8;i++){
+    g.fillStyle='#2a1a0c';g.fillRect(i*pw-7,0,14,2048);
+    g.fillStyle='#ffe9c4';g.fillRect(i*pw-2,0,4,2048);
+  }
+  // garis melintang tiap 256 + kotak catur kecil di tengah papan
+  for(let y=0;y<=2048;y+=256){
+    g.fillStyle='rgba(42,26,12,0.9)';g.fillRect(0,y-6,2048,12);
+    g.fillStyle='#7dd87d';g.fillRect(0,y-2,2048,4);
+  }
+  for(let i=0;i<8;i++)for(let j=0;j<16;j++){
+    if((i+j)%2===0){g.fillStyle='rgba(255,233,196,0.85)';
+      g.fillRect(i*pw+pw/2-26,j*128+38,52,52);}
+    g.fillStyle='#0e1420';g.beginPath();
+    g.arc(i*pw+pw/2,j*128+64,11,0,7);g.fill();
+  }
+  const tex=new THREE.CanvasTexture(c);
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  tex.repeat.set(3,30);
+  tex.colorSpace=THREE.SRGBColorSpace;
+  return tex;
+}
+const floorTex=makeTexture();
+const floorMat=new THREE.MeshStandardMaterial({map:floorTex,roughness:.85});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(18,200),floorMat);
+floor.rotation.x=-Math.PI/2;floor.position.set(0,0,-90);
+floor.receiveShadow=true;scene.add(floor);
+
+// tepi lantai + tiang lampu dua sisi buat kedalaman (bebas oklusi tengah)
+function box(w,h,d,x,y,z,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);m.receiveShadow=true;m.castShadow=true;scene.add(m);return m;}
+const edgeMat=new THREE.MeshStandardMaterial({color:0x2c3e55,roughness:.9});
+box(1.2,0.5,200,-9.6,0.25,-90,edgeMat);box(1.2,0.5,200,9.6,0.25,-90,edgeMat);
+const poleMat=new THREE.MeshStandardMaterial({color:0x44586e,roughness:.7});
+const lampMat=new THREE.MeshBasicMaterial({color:0xffd98a});
+for(let z=-6;z>=-150;z-=18)for(const side of[-1,1]){
+  box(0.35,7,0.35,side*10.6,3.5,z,poleMat);
+  const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.55,16,12),lampMat);
+  lamp.position.set(side*10.6,7.3,z);scene.add(lamp);
+}
+// cincin penanda jarak dekat/tengah/jauh di lantai
+const marks=[{name:'dekat',d:8,cls:'c-a',col:0xffd98a},
+             {name:'tengah',d:30,cls:'c-b',col:0x9fd8ff},
+             {name:'jauh',d:75,cls:'c-c',col:0xffb3a0}];
+for(const m of marks){
+  const ring=new THREE.Mesh(new THREE.RingGeometry(1.5,1.85,40),
+    new THREE.MeshBasicMaterial({color:m.col,side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2;ring.position.set(3.4,0.04,10-m.d);scene.add(ring);
+}
+
+// Vekto point billboard kiri-depan
+const vektoTex=new THREE.TextureLoader().load('./sprites/vekto_point.png');
+vektoTex.colorSpace=THREE.SRGBColorSpace;
+const vekto=new THREE.Sprite(new THREE.SpriteMaterial({map:vektoTex,transparent:true}));
+vekto.scale.set(2.3,2.3,1);vekto.position.set(-2.6,1.3,6.5);scene.add(vekto);
+
+// tangga mipmap (HTML) buat fase pertama
+const ladder=document.getElementById('ladder');
+{
+  let html='<div class="h">TANGGA MIPMAP</div>';
+  for(let lv=0;lv<8;lv++){
+    const size=2048>>lv;
+    html+=`<div class="row"><div class="bar" style="width:${Math.max(14,230/(lv+1))}px"></div><span>${size}</span></div>`;
+  }
+  html+='<div class="row"><span style="color:#cfe0f5">... sampai 1 (12 tingkat)</span></div>';
+  ladder.innerHTML=html;
+}
+
+const panel=document.getElementById('panel');
+const phaseEl=document.getElementById('phase');
+const outroEl=document.getElementById('vektoOutro');
+// mode menurut fase VO (timing whisper): hook mip saja (blur jauh),
+// naif mipmap mati (shimmer), pertama+kedua mip, ketiga aniso,
+// demo siklus 3 mode, epilog+outro aniso.
+function modeAt(t){
+  if(t<5.52)return'mip';
+  if(t<16.4)return'off';
+  if(t<32.62)return'mip';
+  if(t<40.98)return'aniso';
+  if(t<47.7){const k=Math.floor((t-40.98)/2.24)%3;return['off','mip','aniso'][k];}
+  return'aniso';
+}
+const MODE_LABEL={off:'MIPMAP MATI',mip:'MIPMAP SAJA',aniso:'MIPMAP + ANISOTROPIC 16x'};
+let curMode='';
+function applyMode(mode){
+  if(mode===curMode)return;curMode=mode;
+  if(mode==='off'){floorTex.generateMipmaps=false;
+    floorTex.minFilter=THREE.LinearFilter;floorTex.anisotropy=1;}
+  else if(mode==='mip'){floorTex.generateMipmaps=true;
+    floorTex.minFilter=THREE.LinearMipmapLinearFilter;floorTex.anisotropy=1;}
+  else{floorTex.generateMipmaps=true;
+    floorTex.minFilter=THREE.LinearMipmapLinearFilter;
+    floorTex.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());}
+  floorTex.needsUpdate=true;
+}
+function phaseText(t){
+  if(t<5.52)return'tajam di kaki, blur di ujung';
+  if(t<16.4)return'tanpa mipmap: jauhnya berkilau';
+  if(t<19.76)return'triknya: mipmap + anisotropic';
+  if(t<26.8)return'1. tangga ukuran, dirata-rata duluan';
+  if(t<32.62)return'2. piksel jauh baca tingkat kecil';
+  if(t<40.98)return'3. sampel memanjang ikut sudut lantai';
+  if(t<47.7)return'tiga mode, lantai yang sama';
+  if(t<52.32)return'blur jauh = rata-rata disengaja';
+  return'';
+}
+window.renderFrame=function(t){
+  const mode=modeAt(t);applyMode(mode);
+  ladder.style.display=(t>=19.76&&t<26.8)?'block':'none';
+  // kamera: maju pelan saat naif (shimmer kelihatan) + demo, naik di outro;
+  // jalur tengah terbuka, tiang di tepi, Vekto rendah kiri: bebas oklusi.
+  const dolly=ramp(t,5.52,16.4)*3.2+ramp(t,40.98,52.32)*3.4;
+  const camY=lerp(CAMH,4.6,ramp(t,47.7,55.6));
+  camera.position.set(Math.sin(t*0.13)*0.6,camY,10-dolly);
+  camera.lookAt(0.4,0.7,-70);
+  vekto.position.y=1.3+Math.sin(t*2.2)*0.07;
+  vekto.visible=t<52.32;
+  outroEl.style.display=t>=52.32?'block':'none';
+  phaseEl.textContent=phaseText(t);
+  const rows=marks.map(m=>{
+    const f=footprint(m.d);
+    const lvl=mode==='off'?'0 (penuh)':f.level.toFixed(1);
+    const tex=Math.round(f.total).toLocaleString('id-ID');
+    return `<span class="${m.cls}">${m.name}</span> ${m.d} m<span class="n">mip ${lvl} - ${tex} texel/piksel</span>`;
+  }).join('<br>');
+  panel.innerHTML=`<span class="c-m">${MODE_LABEL[mode]}</span><br>`+rows;
+  renderer.render(scene,camera);
+};
+const manager=THREE.DefaultLoadingManager;
+manager.onLoad=()=>{window.__ready=true;};
+setTimeout(()=>{if(!window.__err)window.__ready=true;},9000);
+}catch(e){window.__err=String(e&&e.stack||e);}
+</script></body></html>
