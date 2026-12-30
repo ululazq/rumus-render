@@ -73,7 +73,7 @@ scene.add(sky);
 function box(w,h,d,x,y,z,mat,parent){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
   m.position.set(x,y,z);m.receiveShadow=true;m.castShadow=true;(parent||scene).add(m);return m;}
 // tanah rumput + dek kolam
-box(160,0.2,160,0,-1.85,-30,new THREE.MeshStandardMaterial({color:0x5f9a52,roughness:1}));
+box(160,0.2,160,0,-2.05,-30,new THREE.MeshStandardMaterial({color:0x5f9a52,roughness:1}));
 const deckMat=new THREE.MeshStandardMaterial({color:0xd8cdb4,roughness:.95});
 box(24,0.35,2.6,0,-0.32,-7.7,deckMat);box(24,0.35,2.6,0,-0.32,7.7,deckMat);
 box(2.6,0.35,12.8,-10.7,-0.32,0,deckMat);box(2.6,0.35,12.8,10.7,-0.32,0,deckMat);
@@ -98,7 +98,7 @@ const bottomTex=new THREE.CanvasTexture(cnv);
 bottomTex.colorSpace=THREE.SRGBColorSpace;bottomTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
 const bottom=new THREE.Mesh(new THREE.PlaneGeometry(18,12),
   new THREE.MeshStandardMaterial({map:bottomTex,roughness:.55}));
-bottom.rotation.x=-Math.PI/2;bottom.position.y=-1.75;bottom.receiveShadow=true;scene.add(bottom);
+bottom.rotation.x=-Math.PI/2;bottom.position.y=-1.68;bottom.receiveShadow=true;scene.add(bottom);
 // bola-bola warna di dasar + pelampung
 const ballCols=[0xff5252,0xffd740,0x69f0ae,0x40c4ff,0xff80ab];
 [[-5,-2.5],[3.5,1.8],[-1,3.4],[6,-3.6],[-7,2.2]].forEach(([x,z],i)=>{
@@ -181,7 +181,7 @@ water.rotation.x=-Math.PI/2;water.position.y=0;scene.add(water);
 const vektoTex=new THREE.TextureLoader().load('./sprites/vekto_point.png');
 vektoTex.colorSpace=THREE.SRGBColorSpace;
 const vekto=new THREE.Sprite(new THREE.SpriteMaterial({map:vektoTex,transparent:true}));
-vekto.scale.set(2.4,2.4,1);vekto.position.set(-3.8,1.35,-3.4);scene.add(vekto);
+vekto.scale.set(2.6,2.6,1);vekto.position.set(-3.2,1.35,-3.4);scene.add(vekto);
 
 const panel=document.getElementById('panel');
 const phaseEl=document.getElementById('phase');
@@ -217,7 +217,7 @@ window.renderFrame=function(t){
   const elev=elevation(t)*Math.PI/180;
   const dist=lerp(19,10.5,ramp(t,37.04,45.3));
   camera.position.set(Math.sin(t*0.07)*1.1,Math.sin(elev)*dist,Math.cos(elev)*dist);
-  camera.lookAt(0,lerp(1.7,-0.4,clamp01(elevation(t)/42)),-1.2);
+  camera.lookAt(0,lerp(2.4,-0.4,clamp01(elevation(t)/42)),-1.2);
   waterUni.uTime.value=t;
   waterUni.uNaif.value=(t>=5.84&&t<14.7)?ramp(t,5.84,6.4)*(1-ramp(t,14.14,14.7)):0;
   waterUni.uGrid.value=(t>=29.3&&t<37.04)?ramp(t,29.3,30.2)*(1-ramp(t,36.0,37.04)):0;
