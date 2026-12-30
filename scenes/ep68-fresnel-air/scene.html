@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+ html,body{margin:0;padding:0;background:#0e1420;overflow:hidden}
+ #wrap{position:relative;width:1080px;height:1920px}
+ canvas{display:block}
+ .ov{position:absolute;left:0;width:1080px;text-align:center;font-family:'Noto Sans',sans-serif;color:#fff;pointer-events:none}
+ #badge{top:64px;font-size:34px;font-weight:800;letter-spacing:4px;color:#0e1420}
+ #badge span{background:#7dd87d;border-radius:999px;padding:12px 34px}
+ #title{top:150px;font-size:76px;font-weight:800;line-height:1.15;text-shadow:0 4px 0 rgba(10,20,35,.85),0 0 28px rgba(10,20,35,.55);padding:0 60px;box-sizing:border-box}
+ #title .hl{color:#b6ffb6}
+ #counter{top:340px}
+ #counter .panel{display:inline-block;background:rgba(10,16,28,.86);border:3px solid rgba(125,216,125,.55);
+  border-radius:28px;padding:20px 44px;font-size:42px;font-weight:800;line-height:1.5;text-align:left;
+  box-shadow:0 10px 40px rgba(0,0,0,.45)}
+ #counter .n{display:inline-block;min-width:200px;text-align:right;font-variant-numeric:tabular-nums}
+ .c-a{color:#ffd98a}.c-b{color:#9fd8ff}.c-c{color:#ffb3a0}.c-m{color:#cfe0f5}
+ #phase{bottom:470px;font-size:50px;text-align:left;font-weight:800;line-height:1.25;
+  text-shadow:0 3px 0 rgba(10,20,35,.9),0 0 20px rgba(10,20,35,.6);padding:0 60px 0 450px;box-sizing:border-box}
+ #brand{bottom:64px;font-size:38px;font-weight:700;color:#fff;text-shadow:0 2px 0 rgba(10,20,35,.9)}
+ #vektoOutro{position:absolute;right:36px;bottom:300px;width:330px;pointer-events:none;
+  filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))}
+</style></head>
+<body><div id="wrap">
+ <div class="ov" id="badge"><span>FRESNEL</span></div>
+ <div class="ov" id="title">air = <span class="hl">cermin miring</span></div>
+ <div class="ov" id="counter"><div class="panel" id="panel"></div></div>
+ <div class="ov" id="phase"></div>
+ <img id="vektoOutro" src="./sprites/vekto_celebrate.png" style="display:none">
+ <div class="ov" id="brand">Rumus di Balik Game</div>
+</div>
+<script type="importmap">{"imports":{"three":"../_lib/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+try{
+const W=1080,H=1920,DUR=53.6;
+const HQ=new URLSearchParams(location.search).get('hq')==='1';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(HQ?2:1);renderer.setSize(W,H);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+document.getElementById('wrap').prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9fd4f2);
+const camera=new THREE.PerspectiveCamera(55,W/H,0.1,400);
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const smooth=v=>{v=clamp01(v);return v*v*(3-2*v);};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ramp=(t,a,b)=>smooth((t-a)/(b-a));
+
+scene.add(new THREE.HemisphereLight(0xeaf6ff,0x4a7a5a,1.25));
+const sun=new THREE.DirectionalLight(0xfff2d8,2.6);
+sun.position.set(28,42,18);sun.castShadow=true;
+sun.shadow.mapSize.set(HQ?2048:1024,HQ?2048:1024);
+sun.shadow.camera.left=-40;sun.shadow.camera.right=40;
+sun.shadow.camera.top=40;sun.shadow.camera.bottom=-40;
+sun.shadow.camera.far=160;scene.add(sun);
+
+// langit kubah gradien + matahari prosedural
+const sky=new THREE.Mesh(new THREE.SphereGeometry(180,32,18),new THREE.ShaderMaterial({
+ side:THREE.BackSide,depthWrite:false,
+ vertexShader:`varying vec3 vDir;void main(){vDir=normalize(position);
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+ fragmentShader:`varying vec3 vDir;
+  void main(){float h=clamp(vDir.y,0.0,1.0);
+   vec3 col=mix(vec3(0.92,0.97,1.0),vec3(0.25,0.58,0.95),pow(h,0.55));
+   float s=pow(max(dot(normalize(vDir),normalize(vec3(0.45,0.55,-0.55))),0.0),180.0);
+   col+=vec3(1.0,0.9,0.65)*s*1.4;
+   gl_FragColor=vec4(col,1.0);}`}));
+scene.add(sky);
+
+function box(w,h,d,x,y,z,mat,parent){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);m.receiveShadow=true;m.castShadow=true;(parent||scene).add(m);return m;}
+// tanah rumput + dek kolam
+box(160,0.2,160,0,-1.85,-30,new THREE.MeshStandardMaterial({color:0x5f9a52,roughness:1}));
+box(24,0.35,18,0,-0.32,0,new THREE.MeshStandardMaterial({color:0xd8cdb4,roughness:.95}));
+// dinding kolam dalam + bibir
+const wallMat=new THREE.MeshStandardMaterial({color:0x2e7f9e,roughness:.6});
+box(18.6,1.7,0.5,0,-0.95,-6.05,wallMat);box(18.6,1.7,0.5,0,-0.95,6.05,wallMat);
+box(0.5,1.7,12.6,-9.05,-0.95,0,wallMat);box(0.5,1.7,12.6,9.05,-0.95,0,wallMat);
+const rimMat=new THREE.MeshStandardMaterial({color:0xf2ead2,roughness:.85});
+box(19.6,0.28,1.1,0,-0.02,-6.4,rimMat);box(19.6,0.28,1.1,0,-0.02,6.4,rimMat);
+box(1.1,0.28,13.9,-9.4,-0.02,0,rimMat);box(1.1,0.28,13.9,9.4,-0.02,0,rimMat);
+
+// dasar kolam ubin warna-warni (canvas deterministik)
+const cnv=document.createElement('canvas');cnv.width=cnv.height=512;
+const g=cnv.getContext('2d');
+const tileCols=['#ffb347','#ff6b6b','#4ecdc4','#ffe66d','#7dd87d','#5aa9e6','#f7a6c4','#ffffff'];
+for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+  g.fillStyle=tileCols[(i*3+j*5)%8];g.fillRect(i*64,j*64,64,64);
+  g.strokeStyle='rgba(10,40,60,.55)';g.lineWidth=5;g.strokeRect(i*64+2,j*64+2,60,60);
+  g.beginPath();g.arc(i*64+32,j*64+32,13,0,7);g.fillStyle='rgba(255,255,255,.75)';g.fill();
+}
+const bottomTex=new THREE.CanvasTexture(cnv);
+bottomTex.colorSpace=THREE.SRGBColorSpace;bottomTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+const bottom=new THREE.Mesh(new THREE.PlaneGeometry(18,12),
+  new THREE.MeshStandardMaterial({map:bottomTex,roughness:.55}));
+bottom.rotation.x=-Math.PI/2;bottom.position.y=-1.75;bottom.receiveShadow=true;scene.add(bottom);
+// bola-bola warna di dasar + pelampung
+const ballCols=[0xff5252,0xffd740,0x69f0ae,0x40c4ff,0xff80ab];
+[[-5,-2.5],[3.5,1.8],[-1,3.4],[6,-3.6],[-7,2.2]].forEach(([x,z],i)=>{
+  const b=new THREE.Mesh(new THREE.SphereGeometry(0.62,24,18),
+    new THREE.MeshStandardMaterial({color:ballCols[i],roughness:.35}));
+  b.position.set(x,-1.15,z);b.castShadow=true;scene.add(b);});
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,0.34,16,36),
+  new THREE.MeshStandardMaterial({color:0xff7043,roughness:.5}));
+ring.rotation.x=Math.PI/2;ring.position.set(4.6,0.12,-2.6);ring.castShadow=true;scene.add(ring);
+
+// gunung + pohon di belakang kolam (yang dipantulkan saat landai)
+const mMat=new THREE.MeshStandardMaterial({color:0x4a7a8c,roughness:1,flatShading:true});
+const mMat2=new THREE.MeshStandardMaterial({color:0x5d8a6a,roughness:1,flatShading:true});
+[[-26,-52,26,20,mMat],[2,-60,34,27,mMat2],[30,-50,24,17,mMat],[-8,-46,18,13,mMat2]].forEach(([x,z,r,h,m])=>{
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(r,h,7),m);
+  cone.position.set(x,h/2-1.8,z);scene.add(cone);
+  const cap=new THREE.Mesh(new THREE.ConeGeometry(r*0.34,h*0.34,7),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9,flatShading:true}));
+  cap.position.set(x,h-1.8-h*0.17,z);scene.add(cap);});
+let seed=68;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+for(let i=0;i<14;i++){
+  const x=-30+i*4.6+rnd()*2, z=-13-rnd()*7;
+  if(Math.abs(x)<11&&z>-16)continue;
+  box(0.35,2.4,0.35,x,0.4,z,new THREE.MeshStandardMaterial({color:0x6a4a32,roughness:1}));
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(1.7+rnd()*0.7,18,14),
+    new THREE.MeshStandardMaterial({color:0x3e8a44,roughness:1}));
+  crown.position.set(x,2.9+rnd()*0.6,z);crown.castShadow=true;scene.add(crown);
+}
+// awan putih sederhana
+const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+[[-18,20,-55],[14,24,-62],[26,17,-48],[-30,26,-40]].forEach(([x,y,z])=>{
+  for(let k=0;k<4;k++){const s=new THREE.Mesh(new THREE.SphereGeometry(2.6-k*0.35,18,14),cloudMat);
+    s.position.set(x+k*2.4-3.4,y+Math.sin(k*1.7)*0.5,z);s.scale.y=0.55;scene.add(s);}});
+
+// PERMUKAAN AIR: shader Fresnel Schlick per piksel.
+// F = F0 + (1-F0)(1-cos sudut pandang)^5, F0 air = 0,02.
+// Warna akhir = pantulan langit (arah pantul) x F + tembusan biru jernih x (1-F),
+// digambar transparan di atas dasar berwarna: alpha = F + sisa tembusan.
+const waterUni={uTime:{value:0},uNaif:{value:0},uGrid:{value:0}};
+const water=new THREE.Mesh(new THREE.PlaneGeometry(18,12,90,60),new THREE.ShaderMaterial({
+ transparent:true,uniforms:waterUni,
+ vertexShader:`varying vec3 vWorld;varying vec3 vNormal;
+  uniform float uTime;
+  void main(){vec4 wp=modelMatrix*vec4(position,1.0);
+   wp.y+=sin(wp.x*1.6+uTime*1.7)*0.022+cos(wp.z*2.1+uTime*1.3)*0.022;
+   vWorld=wp.xyz;vNormal=vec3(0.0,1.0,0.0);
+   gl_Position=projectionMatrix*viewMatrix*wp;}`,
+ fragmentShader:`varying vec3 vWorld;varying vec3 vNormal;
+  uniform float uTime;uniform float uNaif;uniform float uGrid;
+  vec3 skyCol(vec3 d){
+   float h=clamp(d.y,0.0,1.0);
+   vec3 col=mix(vec3(0.93,0.98,1.0),vec3(0.22,0.56,0.95),pow(h,0.5));
+   float ridge=0.10+0.07*sin(atan(d.x,-d.z)*7.0)+0.04*sin(atan(d.x,-d.z)*13.0+1.7);
+   float m=smoothstep(ridge+0.015,ridge-0.015,d.y)*step(0.0,-d.z);
+   col=mix(col,vec3(0.30,0.50,0.52),m*0.85);
+   float s=pow(max(dot(d,normalize(vec3(0.45,0.55,-0.55))),0.0),220.0);
+   col+=vec3(1.0,0.9,0.65)*s*1.6;
+   return col;}
+  void main(){
+   vec3 V=normalize(cameraPosition-vWorld);
+   vec3 N=normalize(vNormal+vec3(sin(vWorld.x*2.4+uTime*1.9)*0.045,0.0,
+                                 cos(vWorld.z*2.9+uTime*1.5)*0.045));
+   float cosT=clamp(dot(V,N),0.0,1.0);
+   float F=0.02+0.98*pow(1.0-cosT,5.0);
+   F=mix(F,0.85,uNaif);
+   vec3 R=reflect(-V,N);
+   vec3 refl=skyCol(R);
+   vec3 thru=vec3(0.10,0.45,0.62);
+   vec3 col=mix(thru,refl,F);
+   float alpha=mix(0.16,0.97,F);
+   if(uGrid>0.01){
+     vec2 gp=abs(fract(vWorld.xz*1.5)-0.5);
+     float line=smoothstep(0.46,0.5,max(gp.x,gp.y));
+     col=mix(col,vec3(0.49,1.0,0.49),line*uGrid*0.8);
+     alpha=max(alpha,line*uGrid*0.85);}
+   gl_FragColor=vec4(col,alpha);}`}));
+water.rotation.x=-Math.PI/2;water.position.y=0;scene.add(water);
+
+// Vekto point billboard di tepi kolam kiri-depan
+const vektoTex=new THREE.TextureLoader().load('./sprites/vekto_point.png');
+vektoTex.colorSpace=THREE.SRGBColorSpace;
+const vekto=new THREE.Sprite(new THREE.SpriteMaterial({map:vektoTex,transparent:true}));
+vekto.scale.set(2.6,2.6,1);vekto.position.set(-6.4,1.5,5.2);scene.add(vekto);
+
+const panel=document.getElementById('panel');
+const phaseEl=document.getElementById('phase');
+const outroEl=document.getElementById('vektoOutro');
+// elevasi kamera di atas permukaan (derajat) menurut fase VO aktual:
+// hook 0-5,32; naif 5,84-14,14; trik 14,7; pertama 16,6-22,8;
+// kedua 23-29,26; ketiga 29,3-36,58; demo 37,04-45,3; epilog 45,34-49,4; outro 49,94
+function elevation(t){
+  if(t<2.57)return 72;
+  if(t<5.84)return lerp(72,7,ramp(t,2.57,5.32));
+  if(t<14.7)return lerp(38,62,ramp(t,6.4,14.14));
+  if(t<16.6)return lerp(62,68,ramp(t,14.7,16.6));
+  if(t<22.8)return lerp(68,9,ramp(t,16.6,22.8));
+  if(t<29.3)return lerp(9,70,ramp(t,23.2,28.6));
+  if(t<37.04)return lerp(70,26,ramp(t,29.3,36.58));
+  if(t<45.34)return lerp(74,1.6,ramp(t,37.04,45.3));
+  if(t<49.94)return lerp(1.6,4.5,ramp(t,45.34,49.4));
+  return lerp(4.5,7,ramp(t,49.94,53.6));
+}
+function phaseText(t){
+  if(t<2.57)return'dari atas: dasar kelihatan';
+  if(t<5.84)return'miring: jadi cermin';
+  if(t<14.7)return'naif: pantulan tetap, seperti plastik';
+  if(t<16.6)return'triknya: efek Fresnel';
+  if(t<22.8)return'1. pantulan bergantung sudut pandang';
+  if(t<29.3)return'2. sisanya tembus ke dasar kolam';
+  if(t<37.04)return'3. Schlick: murah tiap piksel';
+  if(t<45.34)return'demo: kamera turun ke landai';
+  if(t<49.94)return'air sama, sudut mata yang berubah';
+  return'';
+}
+window.renderFrame=function(t){
+  const elev=elevation(t)*Math.PI/180;
+  const dist=lerp(19,16.5,ramp(t,37.04,45.3));
+  camera.position.set(Math.sin(t*0.07)*1.1,Math.sin(elev)*dist,Math.cos(elev)*dist);
+  camera.lookAt(0,-0.4,-1.2);
+  waterUni.uTime.value=t;
+  waterUni.uNaif.value=(t>=5.84&&t<14.7)?ramp(t,5.84,6.4)*(1-ramp(t,14.14,14.7)):0;
+  waterUni.uGrid.value=(t>=29.3&&t<37.04)?ramp(t,29.3,30.2)*(1-ramp(t,36.0,37.04)):0;
+  vekto.position.y=1.5+Math.sin(t*2.2)*0.07;
+  vekto.visible=t<49.94;
+  outroEl.style.display=t>=49.94?'block':'none';
+  phaseEl.textContent=phaseText(t);
+  // panel dihitung dari posisi kamera tiap frame: sudut terhadap garis
+  // tegak permukaan (0 = tegak lurus, 90 = landai), Schlick F0 = 0,02.
+  const cosT=clamp01(camera.position.y/camera.position.length());
+  const theta=Math.acos(cosT)*180/Math.PI;
+  let F=0.02+0.98*Math.pow(1-cosT,5);
+  F=lerp(F,0.85,waterUni.uNaif.value);
+  const pct=Math.round(F*100);
+  panel.innerHTML=
+    `<span class="c-m">${waterUni.uNaif.value>0.5?'PANTULAN TETAP (NAIF)':'FRESNEL SCHLICK F0 0,02'}</span><br>`+
+    `<span class="c-a">sudut pandang</span><span class="n">${Math.round(theta)} derajat</span><br>`+
+    `<span class="c-b">pantulan</span><span class="n">${pct}%</span><br>`+
+    `<span class="c-c">tembus</span><span class="n">${100-pct}%</span>`;
+  renderer.render(scene,camera);
+};
+const manager=THREE.DefaultLoadingManager;
+manager.onLoad=()=>{window.__ready=true;};
+setTimeout(()=>{if(!window.__err)window.__ready=true;},9000);
+}catch(e){window.__err=String(e&&e.stack||e);}
+</script></body></html>
