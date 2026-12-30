@@ -74,7 +74,9 @@ function box(w,h,d,x,y,z,mat,parent){const m=new THREE.Mesh(new THREE.BoxGeometr
   m.position.set(x,y,z);m.receiveShadow=true;m.castShadow=true;(parent||scene).add(m);return m;}
 // tanah rumput + dek kolam
 box(160,0.2,160,0,-1.85,-30,new THREE.MeshStandardMaterial({color:0x5f9a52,roughness:1}));
-box(24,0.35,18,0,-0.32,0,new THREE.MeshStandardMaterial({color:0xd8cdb4,roughness:.95}));
+const deckMat=new THREE.MeshStandardMaterial({color:0xd8cdb4,roughness:.95});
+box(24,0.35,2.6,0,-0.32,-7.7,deckMat);box(24,0.35,2.6,0,-0.32,7.7,deckMat);
+box(2.6,0.35,12.8,-10.7,-0.32,0,deckMat);box(2.6,0.35,12.8,10.7,-0.32,0,deckMat);
 // dinding kolam dalam + bibir
 const wallMat=new THREE.MeshStandardMaterial({color:0x2e7f9e,roughness:.6});
 box(18.6,1.7,0.5,0,-0.95,-6.05,wallMat);box(18.6,1.7,0.5,0,-0.95,6.05,wallMat);
@@ -105,7 +107,7 @@ const ballCols=[0xff5252,0xffd740,0x69f0ae,0x40c4ff,0xff80ab];
   b.position.set(x,-1.15,z);b.castShadow=true;scene.add(b);});
 const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,0.34,16,36),
   new THREE.MeshStandardMaterial({color:0xff7043,roughness:.5}));
-ring.rotation.x=Math.PI/2;ring.position.set(4.6,0.12,-2.6);ring.castShadow=true;scene.add(ring);
+ring.rotation.x=Math.PI/2;ring.scale.setScalar(0.8);ring.position.set(3.1,0.1,-1.4);ring.castShadow=true;scene.add(ring);
 
 // gunung + pohon di belakang kolam (yang dipantulkan saat landai)
 const mMat=new THREE.MeshStandardMaterial({color:0x4a7a8c,roughness:1,flatShading:true});
@@ -118,12 +120,12 @@ const mMat2=new THREE.MeshStandardMaterial({color:0x5d8a6a,roughness:1,flatShadi
   cap.position.set(x,h-1.8-h*0.17,z);scene.add(cap);});
 let seed=68;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
 for(let i=0;i<14;i++){
-  const x=-30+i*4.6+rnd()*2, z=-13-rnd()*7;
+  const x=-32+i*4.9+rnd()*2, z=-16-rnd()*7;
   if(Math.abs(x)<11&&z>-16)continue;
   box(0.35,2.4,0.35,x,0.4,z,new THREE.MeshStandardMaterial({color:0x6a4a32,roughness:1}));
-  const crown=new THREE.Mesh(new THREE.SphereGeometry(1.7+rnd()*0.7,18,14),
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(1.35+rnd()*0.55,18,14),
     new THREE.MeshStandardMaterial({color:0x3e8a44,roughness:1}));
-  crown.position.set(x,2.9+rnd()*0.6,z);crown.castShadow=true;scene.add(crown);
+  crown.position.set(x,2.5+rnd()*0.5,z);crown.castShadow=true;scene.add(crown);
 }
 // awan putih sederhana
 const cloudMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
@@ -151,7 +153,7 @@ const water=new THREE.Mesh(new THREE.PlaneGeometry(18,12,90,60),new THREE.Shader
    vec3 col=mix(vec3(0.93,0.98,1.0),vec3(0.22,0.56,0.95),pow(h,0.5));
    float ridge=0.10+0.07*sin(atan(d.x,-d.z)*7.0)+0.04*sin(atan(d.x,-d.z)*13.0+1.7);
    float m=smoothstep(ridge+0.015,ridge-0.015,d.y)*step(0.0,-d.z);
-   col=mix(col,vec3(0.30,0.50,0.52),m*0.85);
+   col=mix(col,vec3(0.45,0.65,0.66),m*0.8);
    float s=pow(max(dot(d,normalize(vec3(0.45,0.55,-0.55))),0.0),220.0);
    col+=vec3(1.0,0.9,0.65)*s*1.6;
    return col;}
@@ -179,7 +181,7 @@ water.rotation.x=-Math.PI/2;water.position.y=0;scene.add(water);
 const vektoTex=new THREE.TextureLoader().load('./sprites/vekto_point.png');
 vektoTex.colorSpace=THREE.SRGBColorSpace;
 const vekto=new THREE.Sprite(new THREE.SpriteMaterial({map:vektoTex,transparent:true}));
-vekto.scale.set(2.6,2.6,1);vekto.position.set(-6.4,1.5,5.2);scene.add(vekto);
+vekto.scale.set(2.9,2.9,1);vekto.position.set(-7.6,1.6,-3.6);scene.add(vekto);
 
 const panel=document.getElementById('panel');
 const phaseEl=document.getElementById('phase');
@@ -195,9 +197,9 @@ function elevation(t){
   if(t<22.8)return lerp(68,9,ramp(t,16.6,22.8));
   if(t<29.3)return lerp(9,70,ramp(t,23.2,28.6));
   if(t<37.04)return lerp(70,26,ramp(t,29.3,36.58));
-  if(t<45.34)return lerp(74,1.6,ramp(t,37.04,45.3));
-  if(t<49.94)return lerp(1.6,4.5,ramp(t,45.34,49.4));
-  return lerp(4.5,7,ramp(t,49.94,53.6));
+  if(t<45.34)return lerp(74,1.2,ramp(t,37.04,45.3));
+  if(t<49.94)return lerp(1.2,2.4,ramp(t,45.34,49.4));
+  return lerp(2.4,4,ramp(t,49.94,53.6));
 }
 function phaseText(t){
   if(t<2.57)return'dari atas: dasar kelihatan';
@@ -213,13 +215,13 @@ function phaseText(t){
 }
 window.renderFrame=function(t){
   const elev=elevation(t)*Math.PI/180;
-  const dist=lerp(19,16.5,ramp(t,37.04,45.3));
+  const dist=lerp(19,11.5,ramp(t,37.04,45.3));
   camera.position.set(Math.sin(t*0.07)*1.1,Math.sin(elev)*dist,Math.cos(elev)*dist);
   camera.lookAt(0,-0.4,-1.2);
   waterUni.uTime.value=t;
   waterUni.uNaif.value=(t>=5.84&&t<14.7)?ramp(t,5.84,6.4)*(1-ramp(t,14.14,14.7)):0;
   waterUni.uGrid.value=(t>=29.3&&t<37.04)?ramp(t,29.3,30.2)*(1-ramp(t,36.0,37.04)):0;
-  vekto.position.y=1.5+Math.sin(t*2.2)*0.07;
+  vekto.position.y=1.6+Math.sin(t*2.2)*0.07;
   vekto.visible=t<49.94;
   outroEl.style.display=t>=49.94?'block':'none';
   phaseEl.textContent=phaseText(t);
@@ -232,7 +234,7 @@ window.renderFrame=function(t){
   const pct=Math.round(F*100);
   panel.innerHTML=
     `<span class="c-m">${waterUni.uNaif.value>0.5?'PANTULAN TETAP (NAIF)':'FRESNEL SCHLICK F0 0,02'}</span><br>`+
-    `<span class="c-a">sudut pandang</span><span class="n">${Math.round(theta)} derajat</span><br>`+
+    `<span class="c-a">sudut</span><span class="n">${Math.round(theta)} derajat</span><br>`+
     `<span class="c-b">pantulan</span><span class="n">${pct}%</span><br>`+
     `<span class="c-c">tembus</span><span class="n">${100-pct}%</span>`;
   renderer.render(scene,camera);
