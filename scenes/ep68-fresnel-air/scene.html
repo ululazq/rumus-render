@@ -13,7 +13,7 @@
  #counter .panel{display:inline-block;background:rgba(10,16,28,.86);border:3px solid rgba(125,216,125,.55);
   border-radius:28px;padding:20px 44px;font-size:42px;font-weight:800;line-height:1.5;text-align:left;
   box-shadow:0 10px 40px rgba(0,0,0,.45)}
- #counter .n{display:inline-block;min-width:200px;text-align:right;font-variant-numeric:tabular-nums}
+ #counter .n{display:inline-block;min-width:250px;margin-left:24px;text-align:right;font-variant-numeric:tabular-nums}
  .c-a{color:#ffd98a}.c-b{color:#9fd8ff}.c-c{color:#ffb3a0}.c-m{color:#cfe0f5}
  #phase{bottom:470px;font-size:50px;text-align:left;font-weight:800;line-height:1.25;
   text-shadow:0 3px 0 rgba(10,20,35,.9),0 0 20px rgba(10,20,35,.6);padding:0 60px 0 450px;box-sizing:border-box}
@@ -181,7 +181,7 @@ water.rotation.x=-Math.PI/2;water.position.y=0;scene.add(water);
 const vektoTex=new THREE.TextureLoader().load('./sprites/vekto_point.png');
 vektoTex.colorSpace=THREE.SRGBColorSpace;
 const vekto=new THREE.Sprite(new THREE.SpriteMaterial({map:vektoTex,transparent:true}));
-vekto.scale.set(2.9,2.9,1);vekto.position.set(-7.6,1.6,-3.6);scene.add(vekto);
+vekto.scale.set(2.4,2.4,1);vekto.position.set(-3.8,1.35,-3.4);scene.add(vekto);
 
 const panel=document.getElementById('panel');
 const phaseEl=document.getElementById('phase');
@@ -215,13 +215,13 @@ function phaseText(t){
 }
 window.renderFrame=function(t){
   const elev=elevation(t)*Math.PI/180;
-  const dist=lerp(19,11.5,ramp(t,37.04,45.3));
+  const dist=lerp(19,10.5,ramp(t,37.04,45.3));
   camera.position.set(Math.sin(t*0.07)*1.1,Math.sin(elev)*dist,Math.cos(elev)*dist);
-  camera.lookAt(0,-0.4,-1.2);
+  camera.lookAt(0,lerp(1.7,-0.4,clamp01(elevation(t)/42)),-1.2);
   waterUni.uTime.value=t;
   waterUni.uNaif.value=(t>=5.84&&t<14.7)?ramp(t,5.84,6.4)*(1-ramp(t,14.14,14.7)):0;
   waterUni.uGrid.value=(t>=29.3&&t<37.04)?ramp(t,29.3,30.2)*(1-ramp(t,36.0,37.04)):0;
-  vekto.position.y=1.6+Math.sin(t*2.2)*0.07;
+  vekto.position.y=1.35+Math.sin(t*2.2)*0.07;
   vekto.visible=t<49.94;
   outroEl.style.display=t>=49.94?'block':'none';
   phaseEl.textContent=phaseText(t);
