@@ -109,7 +109,7 @@ planet.receiveShadow=true;planet.castShadow=true;scene.add(planet);
 // danau kecil di permukaan depan-kiri
 {
  const dir=new THREE.Vector3(-0.55,0.30,0.78).normalize();
- const lake=new THREE.Mesh(new THREE.CircleGeometry(2.5,40),
+ const lake=new THREE.Mesh(new THREE.CircleGeometry(1.7,40),
    new THREE.MeshStandardMaterial({color:0x35a7d9,roughness:0.25}));
  lake.position.copy(dir).multiplyScalar(R+0.42);
  lake.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);
@@ -131,7 +131,7 @@ for(let i=0;i<34;i++){
  const dir=new THREE.Vector3(s*Math.cos(ph),u,s*Math.sin(ph));
  if(Math.abs(dir.z)<0.38)continue;             // jangan di jalur jalan
  if(dir.z<-0.25&&rnd()<0.6)continue;           // lebih banyak di sisi kamera
- const g=surfaceGroup(dir),sc=0.75+rnd()*0.7;g.scale.setScalar(sc);
+ const g=surfaceGroup(dir),sc=0.42+rnd()*0.34;g.scale.setScalar(sc);
  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.2,1.1,8),trunkMat);
  trunk.position.y=0.55;trunk.castShadow=true;g.add(trunk);
  const c1=new THREE.Mesh(new THREE.ConeGeometry(1.05,2.2,9),rnd()<0.5?leafMat:leafMat2);
@@ -180,7 +180,7 @@ const upLine=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,1,10),upLineMat
 scene.add(upLine);
 const worldUpMat=new THREE.LineDashedMaterial({color:0xffd98a,dashSize:0.7,gapSize:0.45,transparent:true,opacity:0});
 const worldUp=new THREE.Line(new THREE.BufferGeometry().setFromPoints(
- [new THREE.Vector3(0,0,1.6),new THREE.Vector3(0,15.5,1.6)]),worldUpMat);
+ [new THREE.Vector3(0,0,11),new THREE.Vector3(0,15.5,11)]),worldUpMat);
 worldUp.computeLineDistances();scene.add(worldUp);
 const arcMat=new THREE.LineBasicMaterial({color:0xffd98a,transparent:true,opacity:0});
 const arc=new THREE.Line(new THREE.BufferGeometry(),arcMat);scene.add(arc);
@@ -189,13 +189,13 @@ const tickMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opaci
 for(let k=0;k<24;k++){
  const a=k/24*Math.PI*2;
  const tick=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.85,0.16),tickMat);
- tick.position.set(Math.sin(a)*10.75,Math.cos(a)*10.75,0);
+ tick.position.set(Math.sin(a)*10.75,Math.cos(a)*10.75,3);
  tick.rotation.z=-a;scene.add(tick);
 }
 // titik pusat planet
 const core=new THREE.Mesh(new THREE.SphereGeometry(0.42,20,16),
  new THREE.MeshBasicMaterial({color:0xffd98a,transparent:true,opacity:0}));
-core.position.z=1.6;scene.add(core);
+core.position.z=11;scene.add(core);
 
 // Vekto billboard: sprite selalu menghadap kamera, rotasi sprite mengikuti
 // arah tegak setempat (up vector radial), run cycle 6 pose.
@@ -207,7 +207,16 @@ const hurtTex=texLoader.load('./sprites/vekto_hurt.png');hurtTex.colorSpace=THRE
 const idleTex=texLoader.load('./sprites/vekto_idle.png');idleTex.colorSpace=THREE.SRGBColorSpace;
 const vektoMat=new THREE.SpriteMaterial({map:runTex[0],transparent:true});
 const vekto=new THREE.Sprite(vektoMat);
-const VEK_H=4.6;vekto.scale.set(VEK_H,VEK_H,1);scene.add(vekto);
+const haloCnv=document.createElement('canvas');haloCnv.width=haloCnv.height=256;
+{const hg=haloCnv.getContext('2d');
+ const gr=hg.createRadialGradient(128,128,30,128,128,128);
+ gr.addColorStop(0,'rgba(8,14,26,0.55)');gr.addColorStop(0.75,'rgba(8,14,26,0.38)');
+ gr.addColorStop(1,'rgba(8,14,26,0)');
+ hg.fillStyle=gr;hg.fillRect(0,0,256,256);}
+const halo=new THREE.Sprite(new THREE.SpriteMaterial({
+ map:new THREE.CanvasTexture(haloCnv),transparent:true,depthWrite:false}));
+halo.scale.set(8.6,8.6,1);scene.add(halo);
+const VEK_H=5.6;vekto.scale.set(VEK_H,VEK_H,1);scene.add(vekto);
 // bayangan kontak di permukaan
 const blob=new THREE.Mesh(new THREE.CircleGeometry(1.15,28),
  new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.32,depthWrite:false}));
@@ -263,6 +272,7 @@ window.renderFrame=function(t){
    if((t>=8.2&&t<8.75)||(t>=11.8&&t<12.35))opacity=ramp(t,t<9?8.2:11.8,(t<9?8.2:11.8)+0.55);
  }
  vekto.position.copy(pos);
+ halo.position.copy(pos);halo.position.z-=0.6;halo.material.opacity=opacity;
  vektoMat.rotation=rot;vektoMat.opacity=opacity;
  const walking=!falling&&t>13.38;
  vektoMat.map=falling?hurtTex:(walking?runTex[Math.floor(t*(t>=38.66?11:8))%6]
@@ -272,7 +282,7 @@ window.renderFrame=function(t){
  blob.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);
  blob.material.opacity=falling?0:0.32*opacity;
  // kamera: zoom masuk saat trik 3 (radius kecil), bebas oklusi selalu
- const dist=42-8*(ramp(t,29.54,32.5)-ramp(t,36.5,38.66));
+ const dist=56-10*(ramp(t,29.54,32.5)-ramp(t,36.5,38.66));
  camera.position.set(Math.sin(t*0.05)*1.6,2.2,dist);
  camera.lookAt(0,1.4,0);
  // lapisan penjelasan per fase
@@ -283,7 +293,7 @@ window.renderFrame=function(t){
  core.material.opacity=Math.max(arrowMat.opacity,upOp);
  tickMat.opacity=0.85*(ramp(t,29.8,30.8)-ramp(t,37.4,38.66));
  // garis tegak: dari pusat (z digeser depan) ke arah luar lewat posisi Vekto
- const upEnd=dir.clone().multiplyScalar(15.2);upEnd.z=1.6;
+ const upEnd=dir.clone().multiplyScalar(15.2);upEnd.z=11;
  upLine.position.copy(upEnd).multiplyScalar(0.5);
  upLine.scale.set(1,upEnd.length(),1);
  upLine.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
@@ -292,7 +302,7 @@ window.renderFrame=function(t){
  const sgn=dir.x>=0?1:-1;
  for(let i=0;i<=32;i++){
    const a=sgn*ang*i/32;
-   arcPts.push(new THREE.Vector3(Math.sin(a)*7.2,Math.cos(a)*7.2,1.6));
+   arcPts.push(new THREE.Vector3(Math.sin(a)*7.2,Math.cos(a)*7.2,11));
  }
  arc.geometry.dispose();
  arc.geometry=new THREE.BufferGeometry().setFromPoints(arcPts);
