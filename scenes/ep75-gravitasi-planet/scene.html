@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+ html,body{margin:0;padding:0;background:#0e1420;overflow:hidden}
+ #wrap{position:relative;width:1080px;height:1920px}
+ canvas{display:block}
+ .ov{position:absolute;left:0;width:1080px;text-align:center;font-family:'Noto Sans',sans-serif;color:#fff;pointer-events:none}
+ #badge{top:248px;font-size:34px;font-weight:800;letter-spacing:4px;color:#0e1420}
+ #badge span{background:#7dd87d;border-radius:999px;padding:12px 34px}
+ #title{top:336px;font-size:72px;font-weight:800;line-height:1.15;text-shadow:0 4px 0 rgba(10,20,35,.85),0 0 28px rgba(10,20,35,.55);padding:0 60px;box-sizing:border-box}
+ #title .hl{color:#b6ffb6}
+ #counter{top:470px;text-align:left;padding-left:36px;box-sizing:border-box}
+ #counter .panel{display:inline-block;background:rgba(10,16,28,.86);border:3px solid rgba(125,216,125,.55);
+  border-radius:28px;padding:18px 34px;font-size:38px;font-weight:800;line-height:1.5;text-align:left;
+  box-shadow:0 10px 40px rgba(0,0,0,.45)}
+ #counter .n{display:inline-block;min-width:190px;margin-left:20px;text-align:right;font-variant-numeric:tabular-nums}
+ .c-a{color:#ffd98a}.c-b{color:#9fd8ff}.c-c{color:#ffb3a0}.c-m{color:#cfe0f5}
+ #phase{bottom:480px;font-size:46px;text-align:right;font-weight:800;line-height:1.25;
+  text-shadow:0 3px 0 rgba(10,20,35,.9),0 0 20px rgba(10,20,35,.6);padding:0 60px 0 470px;box-sizing:border-box}
+ #brand{bottom:64px;font-size:38px;font-weight:700;color:#fff;text-shadow:0 2px 0 rgba(10,20,35,.9)}
+ #vektoOutro{position:absolute;right:36px;bottom:300px;width:330px;pointer-events:none;
+  filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))}
+</style></head>
+<body><div id="wrap">
+ <div class="ov" id="badge"><span>GRAVITASI PLANET</span></div>
+ <div class="ov" id="title">bawah = ke <span class="hl">tengah</span></div>
+ <div class="ov" id="counter"><div class="panel" id="panel"></div></div>
+ <div class="ov" id="phase"></div>
+ <img id="vektoOutro" src="./sprites/vekto_celebrate.png" style="display:none">
+ <div class="ov" id="brand">Rumus di Balik Game</div>
+</div>
+<script type="importmap">{"imports":{"three":"../_lib/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+try{
+const W=1080,H=1920,DUR=53.4;
+const HQ=new URLSearchParams(location.search).get('hq')==='1';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(HQ?2:1);renderer.setSize(W,H);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+document.getElementById('wrap').prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0e1420);
+const camera=new THREE.PerspectiveCamera(55,W/H,0.1,500);
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const smooth=v=>{v=clamp01(v);return v*v*(3-2*v);};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ramp=(t,a,b)=>smooth((t-a)/(b-a));
+
+scene.add(new THREE.HemisphereLight(0xcfe4ff,0x2a4a3a,1.15));
+const sun=new THREE.DirectionalLight(0xfff2d8,2.8);
+sun.position.set(38,30,46);sun.castShadow=true;
+sun.shadow.mapSize.set(HQ?2048:1024,HQ?2048:1024);
+sun.shadow.camera.left=-20;sun.shadow.camera.right=20;
+sun.shadow.camera.top=20;sun.shadow.camera.bottom=-20;
+sun.shadow.camera.far=180;scene.add(sun);
+
+// kubah langit luar angkasa gradien gelap + bintang
+const sky=new THREE.Mesh(new THREE.SphereGeometry(220,32,18),new THREE.ShaderMaterial({
+ side:THREE.BackSide,depthWrite:false,
+ vertexShader:`varying vec3 vDir;void main(){vDir=normalize(position);
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+ fragmentShader:`varying vec3 vDir;
+  void main(){float h=clamp(vDir.y*0.5+0.5,0.0,1.0);
+   vec3 col=mix(vec3(0.03,0.05,0.10),vec3(0.10,0.17,0.32),pow(h,1.4));
+   gl_FragColor=vec4(col,1.0);}`}));
+scene.add(sky);
+let seed=75;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+{
+ const n=700,pos=new Float32Array(n*3);
+ for(let i=0;i<n;i++){
+   const u=rnd()*2-1,ph=rnd()*Math.PI*2,r=190,s=Math.sqrt(1-u*u);
+   pos[i*3]=r*s*Math.cos(ph);pos[i*3+1]=r*u;pos[i*3+2]=-Math.abs(r*s*Math.sin(ph))-20;
+ }
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xdfeaff,size:2.6,sizeAttenuation:false,transparent:true,opacity:0.9})));
+}
+
+// PLANET KECIL radius contoh 10 meter, berbukit (displacement deterministik,
+// diratakan di lingkaran jalur jalan z=0 supaya kaki Vekto menapak rata)
+const R=10;
+const planetGeo=new THREE.SphereGeometry(R,96,64);
+{
+ const p=planetGeo.attributes.position,cols=[];
+ const cA=new THREE.Color(0x3f9e4d),cB=new THREE.Color(0x7dd87d),
+       cC=new THREE.Color(0xe8d29a),cD=new THREE.Color(0x2e7f9e),tmp=new THREE.Color();
+ for(let i=0;i<p.count;i++){
+   const v=new THREE.Vector3().fromBufferAttribute(p,i),dir=v.clone().normalize();
+   const nse=Math.sin(dir.x*5.1+1.3)*Math.cos(dir.y*4.3)*0.6
+            +Math.sin(dir.z*6.2+dir.x*3.0)*0.4;
+   const damp=smooth((Math.abs(dir.z)-0.04)/0.4);
+   const h=0.55*nse*damp;
+   v.copy(dir).multiplyScalar(R+h);p.setXYZ(i,v.x,v.y,v.z);
+   tmp.copy(cA).lerp(cB,clamp01(0.5+nse*0.7));
+   if(nse<-0.55)tmp.lerp(cC,0.75);            // petak pasir
+   if(dir.y>0.93||dir.y<-0.93)tmp.lerp(cD,0.25);
+   cols.push(tmp.r,tmp.g,tmp.b);
+ }
+ planetGeo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+ planetGeo.computeVertexNormals();
+}
+const planet=new THREE.Mesh(planetGeo,new THREE.MeshStandardMaterial({
+ vertexColors:true,roughness:0.95,flatShading:true}));
+planet.receiveShadow=true;planet.castShadow=true;scene.add(planet);
+
+// danau kecil di permukaan depan-kiri
+{
+ const dir=new THREE.Vector3(-0.55,0.30,0.78).normalize();
+ const lake=new THREE.Mesh(new THREE.CircleGeometry(2.5,40),
+   new THREE.MeshStandardMaterial({color:0x35a7d9,roughness:0.25}));
+ lake.position.copy(dir).multiplyScalar(R+0.42);
+ lake.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);
+ scene.add(lake);
+}
+// pohon + batu, tegak radial, menjauhi lingkaran jalur jalan
+const trunkMat=new THREE.MeshStandardMaterial({color:0x6a4a32,roughness:1});
+const leafMat=new THREE.MeshStandardMaterial({color:0x2f7d3c,roughness:1,flatShading:true});
+const leafMat2=new THREE.MeshStandardMaterial({color:0x57b368,roughness:1,flatShading:true});
+const rockMat=new THREE.MeshStandardMaterial({color:0x9aa5b1,roughness:1,flatShading:true});
+function surfaceGroup(dir){
+ const g=new THREE.Group();
+ g.position.copy(dir).multiplyScalar(R+0.25);
+ g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+ scene.add(g);return g;
+}
+for(let i=0;i<34;i++){
+ const u=rnd()*2-1,ph=rnd()*Math.PI*2,s=Math.sqrt(1-u*u);
+ const dir=new THREE.Vector3(s*Math.cos(ph),u,s*Math.sin(ph));
+ if(Math.abs(dir.z)<0.38)continue;             // jangan di jalur jalan
+ if(dir.z<-0.25&&rnd()<0.6)continue;           // lebih banyak di sisi kamera
+ const g=surfaceGroup(dir),sc=0.75+rnd()*0.7;g.scale.setScalar(sc);
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.2,1.1,8),trunkMat);
+ trunk.position.y=0.55;trunk.castShadow=true;g.add(trunk);
+ const c1=new THREE.Mesh(new THREE.ConeGeometry(1.05,2.2,9),rnd()<0.5?leafMat:leafMat2);
+ c1.position.y=2.0;c1.castShadow=true;g.add(c1);
+ const c2=new THREE.Mesh(new THREE.ConeGeometry(0.72,1.5,9),leafMat2);
+ c2.position.y=3.0;c2.castShadow=true;g.add(c2);
+}
+for(let i=0;i<12;i++){
+ const u=rnd()*2-1,ph=rnd()*Math.PI*2,s=Math.sqrt(1-u*u);
+ const dir=new THREE.Vector3(s*Math.cos(ph),u,s*Math.sin(ph));
+ if(Math.abs(dir.z)<0.35)continue;
+ const g=surfaceGroup(dir);
+ const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(0.45+rnd()*0.5,0),rockMat);
+ rock.position.y=0.25;rock.rotation.set(rnd()*3,rnd()*3,rnd()*3);
+ rock.castShadow=true;g.add(rock);
+}
+// rumah kecil di sisi kanan planet (penanda orientasi)
+{
+ const dir=new THREE.Vector3(0.62,-0.18,0.76).normalize();
+ const g=surfaceGroup(dir);
+ const base=new THREE.Mesh(new THREE.BoxGeometry(2.0,1.5,1.7),
+   new THREE.MeshStandardMaterial({color:0xf2e3c2,roughness:0.9}));
+ base.position.y=0.75;base.castShadow=true;g.add(base);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(1.75,1.15,4),
+   new THREE.MeshStandardMaterial({color:0xc94f3d,roughness:0.9,flatShading:true}));
+ roof.position.y=2.05;roof.rotation.y=Math.PI/4;roof.castShadow=true;g.add(roof);
+}
+
+// panah gravitasi menuju pusat (trik 1), digeser ke depan bidang jalan
+const arrowMat=new THREE.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:0});
+const arrows=new THREE.Group();scene.add(arrows);
+for(let k=0;k<10;k++){
+ const a=k/10*Math.PI*2,dir=new THREE.Vector3(Math.sin(a),Math.cos(a),0);
+ const g=new THREE.Group();
+ const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,1.7,10),arrowMat);
+ shaft.position.y=0.85;g.add(shaft);
+ const head=new THREE.Mesh(new THREE.ConeGeometry(0.34,0.85,14),arrowMat);
+ head.rotation.x=Math.PI;head.position.y=-0.42;g.add(head);
+ g.position.copy(dir).multiplyScalar(13.6);g.position.z=2.6;
+ g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+ arrows.add(g);
+}
+// garis tegak karakter (pusat ke luar lewat Vekto) + tegak dunia + busur sudut
+const upLineMat=new THREE.MeshBasicMaterial({color:0x7dd87d,transparent:true,opacity:0});
+const upLine=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,1,10),upLineMat);
+scene.add(upLine);
+const worldUpMat=new THREE.LineDashedMaterial({color:0xffd98a,dashSize:0.7,gapSize:0.45,transparent:true,opacity:0});
+const worldUp=new THREE.Line(new THREE.BufferGeometry().setFromPoints(
+ [new THREE.Vector3(0,0,1.6),new THREE.Vector3(0,15.5,1.6)]),worldUpMat);
+worldUp.computeLineDistances();scene.add(worldUp);
+const arcMat=new THREE.LineBasicMaterial({color:0xffd98a,transparent:true,opacity:0});
+const arc=new THREE.Line(new THREE.BufferGeometry(),arcMat);scene.add(arc);
+// penanda langkah tiap 15 derajat (trik 3: radius kecil, tegak cepat berputar)
+const tickMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0});
+for(let k=0;k<24;k++){
+ const a=k/24*Math.PI*2;
+ const tick=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.85,0.16),tickMat);
+ tick.position.set(Math.sin(a)*10.75,Math.cos(a)*10.75,0);
+ tick.rotation.z=-a;scene.add(tick);
+}
+// titik pusat planet
+const core=new THREE.Mesh(new THREE.SphereGeometry(0.42,20,16),
+ new THREE.MeshBasicMaterial({color:0xffd98a,transparent:true,opacity:0}));
+core.position.z=1.6;scene.add(core);
+
+// Vekto billboard: sprite selalu menghadap kamera, rotasi sprite mengikuti
+// arah tegak setempat (up vector radial), run cycle 6 pose.
+const texLoader=new THREE.TextureLoader();
+const runTex=[0,1,2,3,4,5].map(i=>{
+ const t=texLoader.load(`./sprites/vekto_run${i}.png`);
+ t.colorSpace=THREE.SRGBColorSpace;return t;});
+const hurtTex=texLoader.load('./sprites/vekto_hurt.png');hurtTex.colorSpace=THREE.SRGBColorSpace;
+const idleTex=texLoader.load('./sprites/vekto_idle.png');idleTex.colorSpace=THREE.SRGBColorSpace;
+const vektoMat=new THREE.SpriteMaterial({map:runTex[0],transparent:true});
+const vekto=new THREE.Sprite(vektoMat);
+const VEK_H=4.6;vekto.scale.set(VEK_H,VEK_H,1);scene.add(vekto);
+// bayangan kontak di permukaan
+const blob=new THREE.Mesh(new THREE.CircleGeometry(1.15,28),
+ new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.32,depthWrite:false}));
+scene.add(blob);
+
+const panel=document.getElementById('panel');
+const phaseEl=document.getElementById('phase');
+const outroEl=document.getElementById('vektoOutro');
+// sudut posisi Vekto (derajat, 0 = puncak planet, searah jarum jam)
+// mengikuti timing VO aktual (Whisper): hook 0-4,72; naif 5,24-12,90;
+// trik1 13,38-20,80; trik2 21,34-29,50; trik3 29,54-38,06;
+// demo 38,66-46,38 (0 ke 180); epilog 47,12-49,44; outro 49,80-53,4 (ke 360)
+const KEYS=[[0,180],[5.24,180],[13.38,180],[20.8,125],[21.34,121],[29.5,45],
+ [29.54,45],[38.06,0],[38.66,0],[46.38,180],[47.12,188],[49.44,292],
+ [49.8,298],[52.9,360],[53.4,360]];
+function thetaDeg(t){
+ for(let i=1;i<KEYS.length;i++){
+   if(t<=KEYS[i][0]){
+     const [t0,a0]=KEYS[i-1],[t1,a1]=KEYS[i];
+     return lerp(a0,a1,clamp01((t-t0)/(t1-t0)));
+   }
+ }
+ return 360;
+}
+function phaseText(t){
+ if(t<5.24)return'berdiri di sisi bawah planet';
+ if(t<13.38)return'naif: bawah tetap, jatuh ke langit';
+ if(t<21.34)return'1. gravitasi menuju pusat planet';
+ if(t<29.54)return'2. tegak karakter dari pusat ke luar';
+ if(t<38.66)return'3. radius kecil, horizon cepat melengkung';
+ if(t<47.12)return'demo: satu putaran, sudut tegak berbalik';
+ if(t<49.8)return'bawahnya ikut berputar bersamamu';
+ return'';
+}
+window.renderFrame=function(t){
+ const th=thetaDeg(t)*Math.PI/180;
+ const dir=new THREE.Vector3(Math.sin(th),Math.cos(th),0); // up vector setempat
+ const feetR=R+0.25,bob=Math.abs(Math.sin(t*7))*0.14;
+ let pos=dir.clone().multiplyScalar(feetR+VEK_H/2+bob);
+ let rot=-th,opacity=1,falling=false;
+ // fase naif: gravitasi bawah-tetap, Vekto di sisi bawah jatuh ke langit
+ if(t>=5.24&&t<13.38){
+   const cyc=[[5.7,8.2],[9.3,11.8]];
+   for(const [a,b] of cyc){
+     if(t>=a&&t<b){
+       const pr=(t-a)/(b-a);falling=true;
+       pos=dir.clone().multiplyScalar(feetR+VEK_H/2);
+       pos.y-=10.5*pr*pr;                       // jatuh lurus ke bawah layar
+       rot=lerp(-Math.PI,0,smooth(pr*1.6));     // badan tegak dunia, bukan permukaan
+       opacity=pr>0.82?1-(pr-0.82)/0.18:1;
+     }
+   }
+   if((t>=8.2&&t<8.75)||(t>=11.8&&t<12.35))opacity=ramp(t,t<9?8.2:11.8,(t<9?8.2:11.8)+0.55);
+ }
+ vekto.position.copy(pos);
+ vektoMat.rotation=rot;vektoMat.opacity=opacity;
+ const walking=!falling&&t>13.38;
+ vektoMat.map=falling?hurtTex:(walking?runTex[Math.floor(t*(t>=38.66?11:8))%6]
+                                     :runTex[Math.floor(t*5)%6]);
+ vektoMat.needsUpdate=true;
+ blob.position.copy(dir).multiplyScalar(R+0.32);
+ blob.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);
+ blob.material.opacity=falling?0:0.32*opacity;
+ // kamera: zoom masuk saat trik 3 (radius kecil), bebas oklusi selalu
+ const dist=42-8*(ramp(t,29.54,32.5)-ramp(t,36.5,38.66));
+ camera.position.set(Math.sin(t*0.05)*1.6,2.2,dist);
+ camera.lookAt(0,1.4,0);
+ // lapisan penjelasan per fase
+ arrowMat.opacity=0.95*(ramp(t,13.8,15.0)-ramp(t,20.6,21.34));
+ const upOp=ramp(t,21.6,22.6)-ramp(t,38.06,38.66);
+ upLineMat.opacity=0.9*Math.max(upOp,ramp(t,13.8,15.0)-ramp(t,20.6,21.34));
+ worldUpMat.opacity=0.95*upOp;arcMat.opacity=0.95*upOp;
+ core.material.opacity=Math.max(arrowMat.opacity,upOp);
+ tickMat.opacity=0.85*(ramp(t,29.8,30.8)-ramp(t,37.4,38.66));
+ // garis tegak: dari pusat (z digeser depan) ke arah luar lewat posisi Vekto
+ const upEnd=dir.clone().multiplyScalar(15.2);upEnd.z=1.6;
+ upLine.position.copy(upEnd).multiplyScalar(0.5);
+ upLine.scale.set(1,upEnd.length(),1);
+ upLine.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+ // busur sudut antara tegak dunia dan tegak karakter
+ const arcPts=[],ang=Math.acos(Math.max(-1,Math.min(1,dir.y)));
+ const sgn=dir.x>=0?1:-1;
+ for(let i=0;i<=32;i++){
+   const a=sgn*ang*i/32;
+   arcPts.push(new THREE.Vector3(Math.sin(a)*7.2,Math.cos(a)*7.2,1.6));
+ }
+ arc.geometry.dispose();
+ arc.geometry=new THREE.BufferGeometry().setFromPoints(arcPts);
+ outroEl.style.display=t>=49.8?'block':'none';
+ phaseEl.textContent=phaseText(t);
+ // panel dihitung dari posisi Vekto tiap frame
+ const sudut=Math.round(Math.acos(Math.max(-1,Math.min(1,dir.y)))*180/Math.PI);
+ const jarak=pos.length().toFixed(1).replace('.',',');
+ const mode=falling?'GRAVITASI BAWAH TETAP (NAIF)'
+   :(t>=5.24&&t<13.38)?'GRAVITASI BAWAH TETAP (NAIF)':'GRAVITASI KE PUSAT PLANET';
+ panel.innerHTML=
+   `<span class="c-m">${mode}</span><br>`+
+   `<span class="c-a">sudut tegak</span><span class="n">${sudut} derajat</span><br>`+
+   `<span class="c-b">jarak ke pusat</span><span class="n">${jarak} m</span><br>`+
+   `<span class="c-c">radius planet</span><span class="n">10,0 m</span>`;
+ renderer.render(scene,camera);
+};
+const manager=THREE.DefaultLoadingManager;
+manager.onLoad=()=>{window.__ready=true;};
+setTimeout(()=>{if(!window.__err)window.__ready=true;},9000);
+}catch(e){window.__err=String(e&&e.stack||e);}
+</script></body></html>
